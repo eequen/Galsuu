@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
+import 'ui/home_screen.dart';
+import 'ui/table_theme.dart';
+
 void main() => runApp(const GalsuuApp());
 
-/// Root widget. Placeholder until the real table UI lands in Milestone 5.
+/// Root widget: card-room theme + home screen (game picker and solo setup).
 class GalsuuApp extends StatelessWidget {
   const GalsuuApp({super.key});
 
@@ -10,10 +13,9 @@ class GalsuuApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Galsuu',
-      home: Scaffold(
-        appBar: AppBar(title: const Text('Galsuu')),
-        body: const Center(child: Text('Card tables coming soon')),
-      ),
+      debugShowCheckedModeBanner: false,
+      theme: TableTheme.build(),
+      home: const HomeScreen(),
     );
   }
 }
