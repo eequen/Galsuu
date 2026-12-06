@@ -149,6 +149,13 @@ class GameConfig {
   /// so the default of 1 matches the rules: "bet back plus an equal amount".
   final int payoutMultiplier;
 
+  /// Turn timeout in milliseconds. When a human player's turn exceeds this,
+  /// they auto-fold. Default 15 seconds (15000ms).
+  final int turnTimeout;
+
+  /// Bot thinking delay in milliseconds. Default 450ms.
+  final int botDelay;
+
   const GameConfig({
     required this.ante,
     this.anteCollectionMultiplier = 2,
@@ -156,11 +163,15 @@ class GameConfig {
     this.maxPlayers3Cards = 17,
     this.keepOrderOnNoWinner = true,
     this.payoutMultiplier = 1,
+    this.turnTimeout = 15000,
+    this.botDelay = 450,
   })  : assert(ante > 0, 'ante must be positive'),
         assert(anteCollectionMultiplier > 0, 'anteCollectionMultiplier must be positive'),
         assert(maxPlayers5Cards >= 2),
         assert(maxPlayers3Cards >= 2),
-        assert(payoutMultiplier >= 0, 'payoutMultiplier cannot be negative');
+        assert(payoutMultiplier >= 0, 'payoutMultiplier cannot be negative'),
+        assert(turnTimeout > 0, 'turnTimeout must be positive'),
+        assert(botDelay >= 0, 'botDelay cannot be negative');
 
   @override
   bool operator ==(Object other) =>
@@ -171,7 +182,9 @@ class GameConfig {
           other.maxPlayers5Cards == maxPlayers5Cards &&
           other.maxPlayers3Cards == maxPlayers3Cards &&
           other.keepOrderOnNoWinner == keepOrderOnNoWinner &&
-          other.payoutMultiplier == payoutMultiplier);
+          other.payoutMultiplier == payoutMultiplier &&
+          other.turnTimeout == turnTimeout &&
+          other.botDelay == botDelay);
 
   @override
   int get hashCode => Object.hash(
@@ -181,8 +194,10 @@ class GameConfig {
         maxPlayers3Cards,
         keepOrderOnNoWinner,
         payoutMultiplier,
+        turnTimeout,
+        botDelay,
       );
 
   @override
-  String toString() => 'GameConfig(ante: $ante, payout: $payoutMultiplier, ...)';
+  String toString() => 'GameConfig(ante: $ante, payout: $payoutMultiplier, timeout: ${turnTimeout}ms, botDelay: ${botDelay}ms, ...)';
 }

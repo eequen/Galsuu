@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:galsuu_core/core.dart';
 
+import 'package:cardgame/game/game_controller.dart';
 import 'package:cardgame/main.dart';
+import 'package:cardgame/ui/table_screen.dart';
 
 void main() {
   testWidgets('home screen offers both variants and a play button',
@@ -16,14 +19,22 @@ void main() {
 
   testWidgets('play opens a table with pot, seats, and the human turn',
       (WidgetTester tester) async {
-    await tester.pumpWidget(const GalsuuApp());
+    // Create a controller with very long timeout so timer doesn't fire
+    final controller = GameController(
+      variant: GameVariant.threeCards,
+      playerCount: 4,
+      ante: 2,
+      initialStack: 500,
+      botDelay: Duration.zero,
+      turnTimeout: Duration(days: 1), // Very long so it doesn't fire in test
+    );
+    controller.start();
 
-    // Select 3 Cards variant (fewer cards = less overflow risk in test)
-    await tester.tap(find.text('3 Cards'));
+    await tester.pumpWidget(
+      MaterialApp(home: TableScreen(controller: controller)),
+    );
     await tester.pump();
-
-    await tester.tap(find.text('PLAY'));
-    await tester.pumpAndSettle();
+    await tester.pump();
 
     // Round 1 was dealt: pot shows the collected antes (4 players x 2).
     expect(find.text('POT'), findsOneWidget);
@@ -35,5 +46,7 @@ void main() {
     expect(find.textContaining('bot1'), findsWidgets);
     expect(find.text('FOLD'), findsOneWidget);
     expect(find.text('BET'), findsOneWidget);
+
+    controller.dispose();
   });
 }

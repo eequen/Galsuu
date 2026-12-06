@@ -18,6 +18,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int _players = 4;
   int _ante = 2;
   int _stack = 500;
+  int _botDelayMs = 450;
 
   int get _maxPlayers => _variant == GameVariant.fiveCards ? 10 : 17;
 
@@ -27,6 +28,7 @@ class _HomeScreenState extends State<HomeScreen> {
       playerCount: _players,
       ante: _ante,
       initialStack: _stack,
+      botDelay: Duration(milliseconds: _botDelayMs),
     );
     controller.start();
     Navigator.of(context).push(
@@ -105,6 +107,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     value: _stack,
                     selectedLabel: (v) => '$v',
                     onSelected: (v) => setState(() => _stack = v),
+                  ),
+                  _StepperRow(
+                    label: 'Bot delay (ms)',
+                    value: '$_botDelayMs',
+                    min: 0,
+                    max: 2000,
+                    onChanged: (v) => setState(() => _botDelayMs = v),
                   ),
                   const SizedBox(height: 32),
                   FilledButton(

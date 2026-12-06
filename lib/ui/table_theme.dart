@@ -6,6 +6,7 @@ abstract final class TableTheme {
   static const felt = Color(0xFF17502E);
   static const feltDark = Color(0xFF0F3A20);
   static const wood = Color(0xFF4E342E);
+  static const woodDark = Color(0xFF3E2723);
   static const woodLight = Color(0xFF6D4C41);
   static const cardCream = Color(0xFFFFFDF7);
   static const ink = Color(0xFF1A1A1A);

@@ -17,15 +17,12 @@ enum HandRank5 {
   int get value => index;
 }
 
-/// Hand ranks for 3-card poker hands.
-/// Ordered from lowest to highest (standard 3-card order).
+/// Hand ranks for 3-card poker hands (simplified).
+/// Ordered from lowest to highest: high card, pair, trio.
 enum HandRank3 {
   highCard,
   pair,
-  flush,
-  straight,
-  trio,
-  straightFlush;
+  trio;
 
   /// Returns the rank value for comparison (higher is better).
   int get value => index;

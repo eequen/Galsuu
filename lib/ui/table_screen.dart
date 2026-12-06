@@ -29,6 +29,7 @@ class TableScreen extends StatelessWidget {
             child: Column(
               children: [
                 Expanded(child: _FeltArea(controller: controller)),
+                if (controller.humanTurn) _TurnTimerBar(controller: controller),
                 _HumanRail(controller: controller),
                 _ActionBar(controller: controller),
               ],
@@ -135,18 +136,51 @@ class _PotDisplay extends StatelessWidget {
   }
 }
 
-class _StatusBanner extends StatelessWidget {
+class _StatusBanner extends StatefulWidget {
   const _StatusBanner({required this.controller});
 
   final GameController controller;
 
   @override
+  State<_StatusBanner> createState() => _StatusBannerState();
+}
+
+class _StatusBannerState extends State<_StatusBanner>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _pulseController;
+  late Animation<double> _pulseAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulseController = AnimationController(
+      duration: const Duration(milliseconds: 800),
+      vsync: this,
+    )..repeat(reverse: true);
+    _pulseAnimation = Tween<double>(begin: 0.5, end: 1.0).animate(
+      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _pulseController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final state = controller.state;
+    final state = widget.controller.state;
     final String text;
     final Color color;
+    final bool isBotTurn =
+        widget.controller.started &&
+        widget.controller.state.bettingOpen &&
+        widget.controller.state.actorId != null &&
+        widget.controller.state.actorId != GameController.humanId &&
+        !widget.controller.humanTurn;
 
-    if (controller.gameOver) {
+    if (widget.controller.gameOver) {
       final holders = [
         for (final e in state.stacks.entries)
           if (e.value > 0) '${e.key} (${e.value})',
@@ -155,8 +189,8 @@ class _StatusBanner extends StatelessWidget {
           ? 'Game over — nobody holds money'
           : 'Game over — ${holders.join(' and ')} hold the table';
       color = TableTheme.turnGold;
-    } else if (controller.roundOver) {
-      final r = controller.roundResult!;
+    } else if (widget.controller.roundOver) {
+      final r = widget.controller.roundResult!;
       if (r.winner == null) {
         text = 'No winner — pot ${r.potLeft} carries over';
         color = TableTheme.chipInk;
@@ -168,7 +202,7 @@ class _StatusBanner extends StatelessWidget {
             '${r.winner} wins ${r.received} · pot left ${r.potLeft}';
         color = TableTheme.turnGold;
       }
-    } else if (controller.humanTurn) {
+    } else if (widget.controller.humanTurn) {
       text = 'Your turn';
       color = TableTheme.turnGold;
     } else {
@@ -182,10 +216,35 @@ class _StatusBanner extends StatelessWidget {
         color: TableTheme.feltDark,
         borderRadius: BorderRadius.circular(8),
       ),
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        style: TextStyle(color: color, fontSize: 15),
+      child: AnimatedBuilder(
+        animation: _pulseAnimation,
+        builder: (context, child) {
+          return Opacity(
+            opacity: isBotTurn ? _pulseAnimation.value : 1.0,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (isBotTurn) ...[
+                  SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      valueColor: AlwaysStoppedAnimation<Color>(color),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                Text(
+                  text,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: color, fontSize: 15),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -478,17 +537,63 @@ class _ActionBar extends StatelessWidget {
     if (controller.humanTurn) {
       return _BetBar(controller: controller);
     }
-    return const Padding(
-      padding: EdgeInsets.all(16),
+    return Padding(
+      padding: const EdgeInsets.all(16),
       child: Center(
         child: Text(
           'waiting for the table…',
-          style: TextStyle(color: Color(0x99FFFFFF)),
+          style: const TextStyle(color: Color(0x99FFFFFF)),
         ),
       ),
     );
   }
 }
+
+/// Turn timer countdown overlay for human's turn.
+class _TurnTimerBar extends StatelessWidget {
+  const _TurnTimerBar({required this.controller});
+
+  final GameController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final remaining = controller.turnTimeRemaining;
+    if (remaining == null) return const SizedBox.shrink();
+
+    final seconds = (remaining / 1000).ceil();
+    final isCritical = remaining <= 5000;
+    final color = isCritical ? TableTheme.chip : TableTheme.turnGold;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      color: TableTheme.woodDark,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.timer, color: color, size: 20),
+          const SizedBox(width: 8),
+          Text(
+            '$seconds s',
+            style: TextStyle(
+              color: color,
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          if (isCritical) ...[
+            const SizedBox(width: 8),
+            const Icon(Icons.warning_amber_rounded, color: TableTheme.chip, size: 20),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Percentage wheel presets for bet UI (percent of pot).
+/// 5%, 10%, 20%, 33%, 50%, 75%, 100% (all-in).
+const _percentagePresets = [5, 10, 20, 33, 50, 75, 100];
 
 class _BetBar extends StatefulWidget {
   const _BetBar({required this.controller});
@@ -500,31 +605,67 @@ class _BetBar extends StatefulWidget {
 }
 
 class _BetBarState extends State<_BetBar> {
-  int? _amount;
+  int? _selectedPercent;
+  int? _manualAmount;
 
-  List<int> get _betAmounts => [
+  List<int> get _legalBetAmounts => [
         for (final a in widget.controller.legalActions)
           if (a is BetAction) a.amount,
       ];
 
-  int get _minBet => _betAmounts.isEmpty ? 0 : _betAmounts.first;
+  int get _minBet => _legalBetAmounts.isEmpty ? 0 : _legalBetAmounts.first;
+  int get _maxBet => _legalBetAmounts.isEmpty ? 0 : _legalBetAmounts.last;
+  int get _pot => widget.controller.state.pot;
+  bool get _canBet => _legalBetAmounts.isNotEmpty;
 
-  int get _maxBet => _betAmounts.isEmpty ? 0 : _betAmounts.last;
+  /// Snap a raw amount to the nearest legal multiple of ante within [minBet, maxBet].
+  int _snapToLegal(int amount) {
+    if (_legalBetAmounts.isEmpty) return _minBet;
+    if (amount <= _minBet) return _minBet;
+    if (amount >= _maxBet) return _maxBet;
+    // Find closest legal bet
+    int closest = _legalBetAmounts.first;
+    int minDiff = (amount - closest).abs();
+    for (final legal in _legalBetAmounts) {
+      final diff = (amount - legal).abs();
+      if (diff < minDiff) {
+        minDiff = diff;
+        closest = legal;
+      }
+    }
+    return closest;
+  }
 
-  int get _ante => widget.controller.ante;
+  /// Compute bet amount from percentage of pot, snapped to legal.
+  int _amountFromPercent(int percent) {
+    if (_pot <= 0) return _minBet;
+    final raw = (_pot * percent / 100).round();
+    // Clamp to stack
+    final clamped = raw.clamp(_minBet, _maxBet);
+    return _snapToLegal(clamped);
+  }
 
   int get _amountNow {
-    final a = _amount;
-    if (a != null && a >= _minBet && a <= _maxBet && _betAmounts.contains(a)) {
-      return a;
+    if (_manualAmount != null) {
+      return _snapToLegal(_manualAmount!.clamp(_minBet, _maxBet));
+    }
+    if (_selectedPercent != null) {
+      return _amountFromPercent(_selectedPercent!);
     }
     return _minBet;
   }
 
-  void _step(int direction) {
+  void _selectPercent(int percent) {
     setState(() {
-      final next = (_amountNow + direction * _ante).clamp(_minBet, _maxBet);
-      _amount = next;
+      _selectedPercent = percent;
+      _manualAmount = null;
+    });
+  }
+
+  void _selectAllIn() {
+    setState(() {
+      _manualAmount = _maxBet; // all-in = max legal bet (pot or stack, whichever is smaller)
+      _selectedPercent = null;
     });
   }
 
@@ -537,7 +678,6 @@ class _BetBarState extends State<_BetBar> {
 
   @override
   Widget build(BuildContext context) {
-    final bets = _betAmounts;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
@@ -547,7 +687,7 @@ class _BetBarState extends State<_BetBar> {
       ),
       child: SafeArea(
         top: false,
-        child: bets.isEmpty
+        child: !_canBet
             ? Row(
                 children: [
                   Expanded(
@@ -571,57 +711,148 @@ class _BetBarState extends State<_BetBar> {
                   ),
                 ],
               )
-            : Row(
+            : Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  FilledButton(
-                    onPressed: () =>
-                        widget.controller.playAction(const FoldAction()),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: TableTheme.chip,
-                    ),
-                    child: const Text('FOLD'),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton(
-                    onPressed: _amountNow > _minBet ? () => _step(-1) : null,
-                    icon: const Icon(Icons.remove_circle_outline),
-                    color: TableTheme.chipInk,
-                    disabledColor: const Color(0x66FFFFFF),
-                  ),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '$_amountNow',
-                          style: const TextStyle(
-                            color: TableTheme.turnGold,
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                          ),
+                  // Fold + Bet amount display
+                  Row(
+                    children: [
+                      FilledButton(
+                        onPressed: () =>
+                            widget.controller.playAction(const FoldAction()),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: TableTheme.chip,
                         ),
-                        Text(
-                          'bet · max $_maxBet',
-                          style: const TextStyle(
-                            color: Color(0x99FFFFFF),
-                            fontSize: 11,
-                          ),
+                        child: const Text('FOLD'),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '$_amountNow',
+                              style: const TextStyle(
+                                color: TableTheme.turnGold,
+                                fontSize: 28,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              'bet · min $_minBet · max $_maxBet',
+                              style: const TextStyle(
+                                color: Color(0x99FFFFFF),
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
+                      FilledButton(
+                        onPressed: _bet,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: TableTheme.felt,
+                          minimumSize: const Size(72, 40),
+                        ),
+                        child: const Text('BET'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  // Percentage wheel (horizontal ListView)
+                  SizedBox(
+                    height: 56,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _percentagePresets.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 8),
+                      itemBuilder: (context, index) {
+                        final percent = _percentagePresets[index];
+                        final isSelected = _selectedPercent == percent;
+                        final amount = _amountFromPercent(percent);
+                        final isAllIn = amount >= _maxBet;
+                        return GestureDetector(
+                          onTap: () => _selectPercent(percent),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 150),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? TableTheme.turnGold
+                                  : TableTheme.feltDark,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: isSelected
+                                    ? TableTheme.turnGold
+                                    : const Color(0x44FFFFFF),
+                                width: isSelected ? 2 : 1,
+                              ),
+                            ),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 36),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    '$percent%',
+                                    style: TextStyle(
+                                      color: isSelected
+                                          ? TableTheme.ink
+                                          : TableTheme.chipInk,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  Text(
+                                    '$amount',
+                                    style: TextStyle(
+                                      color: isSelected
+                                          ? TableTheme.ink
+                                          : TableTheme.turnGold,
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                                  if (isAllIn)
+                                    const Text(
+                                      'ALL-IN',
+                                      style: TextStyle(
+                                        color: TableTheme.chip,
+                                        fontSize: 8,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
-                  IconButton(
-                    onPressed: _amountNow < _maxBet ? () => _step(1) : null,
-                    icon: const Icon(Icons.add_circle_outline),
-                    color: TableTheme.chipInk,
-                    disabledColor: const Color(0x66FFFFFF),
-                  ),
-                  FilledButton(
-                    onPressed: _bet,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: TableTheme.felt,
+                  const SizedBox(height: 8),
+                  // All-in button
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _maxBet > _minBet ? _selectAllIn : null,
+                      icon: const Icon(Icons.all_inclusive, size: 18),
+                      label: Text(
+                        'ALL-IN ($_maxBet)',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: TableTheme.chip,
+                        side: const BorderSide(color: TableTheme.chip, width: 2),
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
                     ),
-                    child: const Text('BET'),
                   ),
                 ],
               ),

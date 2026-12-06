@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -17,6 +18,7 @@ class GameController extends ChangeNotifier {
     this.initialStack = 500,
     this.seed,
     this.botDelay = const Duration(milliseconds: 450),
+    this.turnTimeout = const Duration(seconds: 15),
   }) : assert(playerCount >= 2);
 
   /// The seat the human plays.
@@ -33,6 +35,9 @@ class GameController extends ChangeNotifier {
   /// Pause before each bot decision (0 in tests).
   final Duration botDelay;
 
+  /// Turn timeout for human players. When exceeded, auto-fold.
+  final Duration turnTimeout;
+
   late FiveThreeEngine _engine;
   late GameState _state;
   final Map<String, Player> _bots = {};
@@ -41,8 +46,18 @@ class GameController extends ChangeNotifier {
   int _epoch = 0;
   int _potAfterStart = 0;
 
+  Timer? _turnTimer;
+  DateTime? _turnTimerDeadline;
+
   GameState get state => _state;
   bool get started => _started;
+
+  /// Remaining time on the turn timer in milliseconds. Null if not running.
+  int? get turnTimeRemaining {
+    if (_turnTimerDeadline == null) return null;
+    final remaining = _turnTimerDeadline!.difference(DateTime.now()).inMilliseconds;
+    return remaining > 0 ? remaining : 0;
+  }
 
   /// True once only one player (or none) still holds money, or nobody can
   /// afford the ante any more.
@@ -58,6 +73,29 @@ class GameController extends ChangeNotifier {
 
   bool get humanTurn =>
       _started && _state.bettingOpen && _state.actorId == humanId;
+
+  void _startTurnTimer() {
+    _cancelTurnTimer();
+    if (!humanTurn) return;
+    _turnTimerDeadline = DateTime.now().add(turnTimeout);
+    _turnTimer = Timer(turnTimeout, _onTurnTimeout);
+  }
+
+  void _cancelTurnTimer() {
+    _turnTimer?.cancel();
+    _turnTimer = null;
+    _turnTimerDeadline = null;
+  }
+
+  void _onTurnTimeout() {
+    if (!humanTurn) return;
+    // Auto-fold on timeout
+    _state = _engine.apply(_state, const FoldAction());
+    _turnTimerDeadline = null;
+    _turnTimer = null;
+    notifyListeners();
+    _pump();
+  }
 
   /// Seats that have shown their cards this round (showdown bettors, or the
   /// whole-pot winner when nobody bet). Hidden while betting is open.
@@ -89,7 +127,11 @@ class GameController extends ChangeNotifier {
     _botPending = false;
     _engine = FiveThreeEngine(
       variant: variant,
-      config: GameConfig(ante: ante),
+      config: GameConfig(
+        ante: ante,
+        turnTimeout: turnTimeout.inMilliseconds,
+        botDelay: botDelay.inMilliseconds,
+      ),
       seed: seed,
     );
     final ids = [humanId, for (var i = 1; i < playerCount; i++) 'bot$i'];
@@ -113,6 +155,7 @@ class GameController extends ChangeNotifier {
   /// Applies the human's action when it is his turn.
   void playAction(Action action) {
     if (!humanTurn) return;
+    _cancelTurnTimer();
     _state = engineApply(action);
     notifyListeners();
     _pump();
@@ -154,6 +197,7 @@ class GameController extends ChangeNotifier {
   }
 
   void _dealRound() {
+    _cancelTurnTimer();
     final next = _engine.startRound(_state);
     if (identical(next, _state)) {
       // Nobody can afford the ante: game over, nothing to deal.
@@ -170,7 +214,12 @@ class GameController extends ChangeNotifier {
   void _pump() {
     if (_botPending) return;
     final actor = _state.actorId;
-    if (!_state.bettingOpen || actor == null || actor == humanId) {
+    if (!_state.bettingOpen || actor == null) {
+      notifyListeners();
+      return;
+    }
+    if (actor == humanId) {
+      _startTurnTimer();
       notifyListeners();
       return;
     }
@@ -198,6 +247,7 @@ class GameController extends ChangeNotifier {
   @override
   void dispose() {
     _epoch++; // cancels any pending bot future
+    _cancelTurnTimer();
     super.dispose();
   }
 }

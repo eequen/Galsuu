@@ -3,7 +3,7 @@
 Answer these, then update the matching doc and delete the item.
 
 1. **Ante collection:** when exactly? (Default: only when `pot < ante * players * 2`, where *players* is every seated player, including anyone too broke to pay — they sit the round out instead.)
-2. **3-card ranking:** standard 3-card order (trio above straight above flush) or the 5-card order? (Default: standard 3-card order.)
+2. **3-card ranking:** RESOLVED — simplified to high card, pair, trio only. Straight, flush, and straight flush removed per owner decision.
 3. **Hold'em raises:** no-limit, or ante multiples? (Default: no-limit.)
 4. **Pusoy:** confirm scoring, scoop bonus, the naturals payout table, and whether royalties are wanted.
 5. **Pusoy row ties:** push (standard) or suit tiebreak? (Default: push.)

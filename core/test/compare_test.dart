@@ -87,47 +87,41 @@ void main() {
       });
     });
 
-    group('compareHand3', () {
-      test('straight flush beats trio', () {
-        final sf = evaluator3.evaluate([c(Suit.diamonds, Rank.five), c(Suit.diamonds, Rank.four), c(Suit.diamonds, Rank.three)]);
+    group('compareHand3 (simplified: trio > pair > high card)', () {
+      test('trio beats pair', () {
         final trio = evaluator3.evaluate([c(Suit.diamonds, Rank.ace), c(Suit.hearts, Rank.ace), c(Suit.spades, Rank.ace)]);
-        expect(compareHand3(sf, trio), greaterThan(0));
-      });
-
-      test('trio beats straight', () {
-        final trio = evaluator3.evaluate([c(Suit.diamonds, Rank.ace), c(Suit.hearts, Rank.ace), c(Suit.spades, Rank.ace)]);
-        final straight = evaluator3.evaluate([c(Suit.diamonds, Rank.ace), c(Suit.hearts, Rank.king), c(Suit.spades, Rank.queen)]);
-        expect(compareHand3(trio, straight), greaterThan(0));
-      });
-
-      test('straight beats flush (standard 3-card order)', () {
-        final straight = evaluator3.evaluate([c(Suit.diamonds, Rank.ace), c(Suit.hearts, Rank.king), c(Suit.spades, Rank.queen)]);
-        final flush = evaluator3.evaluate([c(Suit.diamonds, Rank.ace), c(Suit.diamonds, Rank.queen), c(Suit.diamonds, Rank.seven)]);
-        expect(compareHand3(straight, flush), greaterThan(0));
-      });
-
-      test('flush beats pair', () {
-        final flush = evaluator3.evaluate([c(Suit.diamonds, Rank.ace), c(Suit.diamonds, Rank.queen), c(Suit.diamonds, Rank.seven)]);
-        final pair = evaluator3.evaluate([c(Suit.diamonds, Rank.ace), c(Suit.hearts, Rank.ace), c(Suit.spades, Rank.king)]);
-        expect(compareHand3(flush, pair), greaterThan(0));
+        final pair = evaluator3.evaluate([c(Suit.diamonds, Rank.king), c(Suit.hearts, Rank.king), c(Suit.spades, Rank.queen)]);
+        expect(compareHand3(trio, pair), greaterThan(0));
       });
 
       test('pair beats high card', () {
         final pair = evaluator3.evaluate([c(Suit.diamonds, Rank.ace), c(Suit.hearts, Rank.ace), c(Suit.spades, Rank.king)]);
-        final highCard = evaluator3.evaluate([c(Suit.diamonds, Rank.king), c(Suit.hearts, Rank.queen), c(Suit.spades, Rank.nine)]); // K-Q-9, no straight
+        final highCard = evaluator3.evaluate([c(Suit.diamonds, Rank.king), c(Suit.hearts, Rank.queen), c(Suit.spades, Rank.nine)]); // K-Q-9
         expect(compareHand3(pair, highCard), greaterThan(0));
       });
 
-      test('higher straight beats lower straight', () {
-        final akq = evaluator3.evaluate([c(Suit.diamonds, Rank.ace), c(Suit.hearts, Rank.king), c(Suit.spades, Rank.queen)]);
-        final kqj = evaluator3.evaluate([c(Suit.diamonds, Rank.king), c(Suit.hearts, Rank.queen), c(Suit.spades, Rank.jack)]);
-        expect(compareHand3(akq, kqj), greaterThan(0));
+      test('higher trio beats lower trio', () {
+        final tripAces = evaluator3.evaluate([c(Suit.diamonds, Rank.ace), c(Suit.hearts, Rank.ace), c(Suit.spades, Rank.ace)]);
+        final tripKings = evaluator3.evaluate([c(Suit.diamonds, Rank.king), c(Suit.hearts, Rank.king), c(Suit.spades, Rank.king)]);
+        expect(compareHand3(tripAces, tripKings), greaterThan(0));
       });
 
-      test('ace-low straight (3-high) is lowest straight', () {
-        final wheel = evaluator3.evaluate([c(Suit.diamonds, Rank.ace), c(Suit.hearts, Rank.three), c(Suit.spades, Rank.two)]);
-        final fourHigh = evaluator3.evaluate([c(Suit.diamonds, Rank.four), c(Suit.hearts, Rank.three), c(Suit.spades, Rank.two)]);
-        expect(compareHand3(fourHigh, wheel), greaterThan(0));
+      test('higher pair beats lower pair', () {
+        final pairAces = evaluator3.evaluate([c(Suit.diamonds, Rank.ace), c(Suit.hearts, Rank.ace), c(Suit.spades, Rank.king)]);
+        final pairKings = evaluator3.evaluate([c(Suit.diamonds, Rank.king), c(Suit.hearts, Rank.king), c(Suit.spades, Rank.ace)]);
+        expect(compareHand3(pairAces, pairKings), greaterThan(0));
+      });
+
+      test('same pair, higher kicker wins', () {
+        final pairAcesKQ = evaluator3.evaluate([c(Suit.diamonds, Rank.ace), c(Suit.hearts, Rank.ace), c(Suit.spades, Rank.king)]);
+        final pairAcesKJ = evaluator3.evaluate([c(Suit.diamonds, Rank.ace), c(Suit.hearts, Rank.ace), c(Suit.spades, Rank.jack)]);
+        expect(compareHand3(pairAcesKQ, pairAcesKJ), greaterThan(0));
+      });
+
+      test('same high card, higher second card wins', () {
+        final kqj = evaluator3.evaluate([c(Suit.diamonds, Rank.king), c(Suit.hearts, Rank.queen), c(Suit.spades, Rank.jack)]);
+        final kq9 = evaluator3.evaluate([c(Suit.diamonds, Rank.king), c(Suit.hearts, Rank.queen), c(Suit.spades, Rank.nine)]);
+        expect(compareHand3(kqj, kq9), greaterThan(0));
       });
 
       test('same hand, suit tiebreak', () {
@@ -155,11 +149,11 @@ void main() {
     group('findBestHand3', () {
       test('finds best among multiple hands', () {
         final hands = [
-          evaluator3.evaluate([c(Suit.diamonds, Rank.ace), c(Suit.hearts, Rank.ace), c(Suit.spades, Rank.king)]), // pair
-          evaluator3.evaluate([c(Suit.diamonds, Rank.ace), c(Suit.hearts, Rank.king), c(Suit.spades, Rank.queen)]), // straight
-          evaluator3.evaluate([c(Suit.diamonds, Rank.ace), c(Suit.diamonds, Rank.queen), c(Suit.diamonds, Rank.seven)]), // flush
+          evaluator3.evaluate([c(Suit.diamonds, Rank.king), c(Suit.hearts, Rank.king), c(Suit.spades, Rank.queen)]), // pair
+          evaluator3.evaluate([c(Suit.diamonds, Rank.ace), c(Suit.hearts, Rank.ace), c(Suit.spades, Rank.ace)]), // trio
+          evaluator3.evaluate([c(Suit.diamonds, Rank.ace), c(Suit.hearts, Rank.king), c(Suit.spades, Rank.queen)]), // high card
         ];
-        expect(findBestHand3(hands), 1); // straight wins (above flush in 3-card order)
+        expect(findBestHand3(hands), 1); // trio wins
       });
 
       test('throws on empty list', () {

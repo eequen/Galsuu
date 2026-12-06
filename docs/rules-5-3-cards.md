@@ -22,7 +22,7 @@ The owner's original game. Same mechanics in both versions, except as noted.
 
 ## Hand ranks
 - 5 Cards: see AGENTS.md.
-- 3 Cards **[DEFAULT]**: high card, pair, flush, straight, trio, straight flush (standard 3-card order, where a flush is more common than a straight so it ranks lower). Confirm with the owner whether to keep the 5-card order (flush above straight) instead. No full house or quads in 3 cards.
+- 3 Cards (simplified, per owner decision): high card, pair, trio only. Straight, flush, and straight flush are removed from the 3-card game.
 
 ## Showdown
 - Only bettors are compared. Folded and non-betting players are out.

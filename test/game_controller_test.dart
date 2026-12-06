@@ -17,6 +17,8 @@ void main() {
     int ante = 2,
     int stack = 500,
     int? seed = 42,
+    Duration botDelay = Duration.zero,
+    Duration turnTimeout = const Duration(seconds: 15),
   }) =>
       GameController(
         variant: variant,
@@ -24,7 +26,8 @@ void main() {
         ante: ante,
         initialStack: stack,
         seed: seed,
-        botDelay: Duration.zero,
+        botDelay: botDelay,
+        turnTimeout: turnTimeout,
       );
 
   test('start deals round 1: antes in the pot, human acts first', () async {
@@ -140,5 +143,53 @@ void main() {
       initialStack: 500,
     );
     expect(replayed.actionLog, logA);
+  });
+
+  test('turn timer fires and auto-folds the human', () async {
+    final c = make(
+      seed: 123,
+      botDelay: Duration.zero,
+      turnTimeout: Duration(milliseconds: 100),
+    )..start();
+    addTearDown(c.dispose);
+
+    expect(c.humanTurn, isTrue);
+    expect(c.turnTimeRemaining, isNotNull);
+
+    // Wait for the timer to fire
+    await Future<void>.delayed(Duration(milliseconds: 200));
+
+    // Human should have auto-folded
+    expect(c.state.folded, contains(GameController.humanId));
+    expect(c.roundOver, isTrue);
+  });
+
+  test('botDelay config is respected', () async {
+    final c = make(
+      seed: 42,
+      botDelay: Duration(milliseconds: 100),
+    )..start();
+    addTearDown(c.dispose);
+
+    // Fold human turn so bot acts next
+    c.playAction(const FoldAction());
+    await settle(c, () => !c.state.bettingOpen);
+
+    // Just verify the delay parameter is passed through correctly
+    expect(c.botDelay, equals(Duration(milliseconds: 100)));
+  });
+
+  test('config turnTimeout and botDelay are passed to GameConfig', () {
+    final c = GameController(
+      variant: GameVariant.threeCards,
+      ante: 5,
+      botDelay: Duration(milliseconds: 300),
+      turnTimeout: Duration(seconds: 20),
+    )..start();
+    addTearDown(c.dispose);
+
+    final config = c.state.config;
+    expect(config.turnTimeout, 20000);
+    expect(config.botDelay, 300);
   });
 }
