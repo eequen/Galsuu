@@ -1,0 +1,38 @@
+# Galsuu
+
+Android card game app (Flutter + Flame) with five games: **5 Cards, 3 Cards,
+Tongits, Texas Hold'em, and Chinese Poker (Pusoy)**. Each game is playable
+offline against bots or over local WiFi.
+
+## Project layout
+
+```
+/core         pure game logic (Dart package, no Flutter imports)
+  /cards      Card, Deck, Suit, Rank, shuffle
+  /evaluators hand ranking and comparison per game
+  /games      one rules engine (state machine) per game
+  /players    Player interface and implementations
+/net          host server, client, protocol, discovery (planned)
+/economy      wallet, daily bonus, limits, leaderboard client (planned)
+/ui           screens, table views, animation, audio (planned)
+/assets       cards, textures, sounds, animations (planned)
+docs/         rules, milestones, open questions (see AGENTS.md)
+```
+
+See `AGENTS.md` for the hard rules and `docs/milestones.md` for the build order.
+
+## Commands
+
+```sh
+# Pure game logic: analyze + unit tests
+cd core && dart analyze && dart test
+
+# Flutter app
+flutter analyze && flutter test
+flutter run
+```
+
+## Status
+
+Milestone 1 is done: core card model, deck, and hand evaluators with unit tests.
+Milestone 2 (5 Cards / 3 Cards engine) is in progress. See `docs/milestones.md`.
