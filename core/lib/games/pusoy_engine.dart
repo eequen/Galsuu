@@ -60,13 +60,12 @@ class PusoyArrangement {
     };
     final category = middleCategory.compareTo(frontCategory);
     if (category != 0) return category;
-    final middleMain = middle.mainCards.isEmpty
-        ? middle.kickers
-        : middle.mainCards;
+    final middleMain =
+        middle.mainCards.isEmpty ? middle.kickers : middle.mainCards;
     final frontMain = front.mainCards.isEmpty ? front.kickers : front.mainCards;
     for (var i = 0; i < middleMain.length && i < frontMain.length; i++) {
-      final value = middleMain[i].rank.highValue
-          .compareTo(frontMain[i].rank.highValue);
+      final value =
+          middleMain[i].rank.highValue.compareTo(frontMain[i].rank.highValue);
       if (value != 0) return value;
     }
     return middleMain.isEmpty
@@ -74,7 +73,6 @@ class PusoyArrangement {
         : middleMain.first.rank.highValue
             .compareTo(frontMain.isEmpty ? 0 : frontMain.first.rank.highValue);
   }
-
 }
 
 class PusoyScoring {
@@ -87,9 +85,21 @@ class PusoyScoring {
     final back = compareHand5(a.backResult, b.backResult);
     final middle = compareHand5(a.middleResult, b.middleResult);
     final front = compareHand3(a.frontResult, b.frontResult);
-    points += back > 0 ? 1 : back < 0 ? -1 : 0;
-    points += middle > 0 ? 1 : middle < 0 ? -1 : 0;
-    points += front > 0 ? 1 : front < 0 ? -1 : 0;
+    points += back > 0
+        ? 1
+        : back < 0
+            ? -1
+            : 0;
+    points += middle > 0
+        ? 1
+        : middle < 0
+            ? -1
+            : 0;
+    points += front > 0
+        ? 1
+        : front < 0
+            ? -1
+            : 0;
     if (back > 0 && middle > 0 && front > 0) points = 6;
     if (back < 0 && middle < 0 && front < 0) points = -6;
     return points;
@@ -103,7 +113,9 @@ class PusoyNaturalDetector {
     if (cards.length != 13) {
       throw ArgumentError('A Pusoy natural requires exactly 13 cards');
     }
-    if (_isCleanDragon(cards)) return PusoyNaturalValue(PusoyNatural.cleanDragon, 36);
+    if (_isCleanDragon(cards)) {
+      return PusoyNaturalValue(PusoyNatural.cleanDragon, 36);
+    }
     if (_isDragon(cards)) return PusoyNaturalValue(PusoyNatural.dragon, 13);
     if (_royaltyCount(cards) >= 12) {
       return const PusoyNaturalValue(PusoyNatural.twelveRoyalties, 10);
@@ -144,11 +156,13 @@ class PusoyNaturalDetector {
     return _isDragon(cards) && cards.every((c) => c.suit == cards.first.suit);
   }
 
-  static int _royaltyCount(List<Card> cards) => cards.where((c) =>
-      c.rank == Rank.jack ||
-      c.rank == Rank.queen ||
-      c.rank == Rank.king ||
-      c.rank == Rank.ace).length;
+  static int _royaltyCount(List<Card> cards) => cards
+      .where((c) =>
+          c.rank == Rank.jack ||
+          c.rank == Rank.queen ||
+          c.rank == Rank.king ||
+          c.rank == Rank.ace)
+      .length;
 
   static int _countPairs(List<Card> cards) {
     final counts = <Rank, int>{};
@@ -231,7 +245,9 @@ class PusoyNaturalValue {
 
   @override
   bool operator ==(Object other) =>
-      other is PusoyNaturalValue && other.type == type && other.points == points;
+      other is PusoyNaturalValue &&
+      other.type == type &&
+      other.points == points;
 
   @override
   int get hashCode => Object.hash(type, points);

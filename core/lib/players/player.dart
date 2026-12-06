@@ -28,7 +28,9 @@ class BetAction extends Action {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is BetAction && runtimeType == other.runtimeType && amount == other.amount;
+      other is BetAction &&
+          runtimeType == other.runtimeType &&
+          amount == other.amount;
 
   @override
   int get hashCode => amount.hashCode;
@@ -101,7 +103,9 @@ class PlayerView {
 
   /// Whether this player is the current actor.
   bool get isMyTurn {
-    if (currentTurnIndex < 0 || currentTurnIndex >= seatOrder.length) return false;
+    if (currentTurnIndex < 0 || currentTurnIndex >= seatOrder.length) {
+      return false;
+    }
     return seatOrder[currentTurnIndex] == playerId;
   }
 
@@ -166,7 +170,8 @@ class GameConfig {
     this.turnTimeout = 15000,
     this.botDelay = 450,
   })  : assert(ante > 0, 'ante must be positive'),
-        assert(anteCollectionMultiplier > 0, 'anteCollectionMultiplier must be positive'),
+        assert(anteCollectionMultiplier > 0,
+            'anteCollectionMultiplier must be positive'),
         assert(maxPlayers5Cards >= 2),
         assert(maxPlayers3Cards >= 2),
         assert(payoutMultiplier >= 0, 'payoutMultiplier cannot be negative'),
@@ -199,5 +204,6 @@ class GameConfig {
       );
 
   @override
-  String toString() => 'GameConfig(ante: $ante, payout: $payoutMultiplier, timeout: ${turnTimeout}ms, botDelay: ${botDelay}ms, ...)';
+  String toString() =>
+      'GameConfig(ante: $ante, payout: $payoutMultiplier, timeout: ${turnTimeout}ms, botDelay: ${botDelay}ms, ...)';
 }
