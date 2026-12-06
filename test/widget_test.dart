@@ -7,8 +7,9 @@ import 'package:cardgame/main.dart';
 import 'package:cardgame/ui/table_screen.dart';
 
 void main() {
-  testWidgets('home screen offers both variants and a play button',
-      (WidgetTester tester) async {
+  testWidgets('home screen offers both variants and a play button', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(const GalsuuApp());
 
     expect(find.text('GALSUU'), findsOneWidget);
@@ -17,8 +18,9 @@ void main() {
     expect(find.text('PLAY'), findsOneWidget);
   });
 
-  testWidgets('play opens a table with pot, seats, and the human turn',
-      (WidgetTester tester) async {
+  testWidgets('play opens a table with pot, seats, and the human turn', (
+    WidgetTester tester,
+  ) async {
     // Create a controller with very long timeout so timer doesn't fire
     final controller = GameController(
       variant: GameVariant.threeCards,

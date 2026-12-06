@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart' hide Action, Card;
+import 'package:flutter/services.dart';
 import 'package:galsuu_core/core.dart';
 
 import '../game/game_controller.dart';
@@ -198,8 +199,7 @@ class _StatusBannerState extends State<_StatusBanner>
         text = '${r.winner} takes the whole pot (${r.received}) — nobody bet';
         color = TableTheme.turnGold;
       } else {
-        text =
-            '${r.winner} wins ${r.received} · pot left ${r.potLeft}';
+        text = '${r.winner} wins ${r.received} · pot left ${r.potLeft}';
         color = TableTheme.turnGold;
       }
     } else if (widget.controller.humanTurn) {
@@ -311,8 +311,7 @@ class _SeatPanel extends StatelessWidget {
     final folded = state.folded.contains(seatId);
     final satOut = state.satOut.contains(seatId);
     final allIn = state.allIn.contains(seatId);
-    final winner =
-        !state.bettingOpen && state.lastWinner == seatId;
+    final winner = !state.bettingOpen && state.lastWinner == seatId;
     final cards = state.hands[seatId] ?? const <Card>[];
     final isHuman = seatId == GameController.humanId;
 
@@ -334,8 +333,8 @@ class _SeatPanel extends StatelessWidget {
           color: isActor
               ? TableTheme.turnGold
               : winner
-                  ? TableTheme.turnGold
-                  : const Color(0x33FFFFFF),
+              ? TableTheme.turnGold
+              : const Color(0x33FFFFFF),
           width: isActor || winner ? 2.5 : 1,
         ),
       ),
@@ -368,10 +367,7 @@ class _SeatPanel extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             'stack ${state.stacks[seatId] ?? 0}',
-            style: const TextStyle(
-              color: TableTheme.turnGold,
-              fontSize: 13,
-            ),
+            style: const TextStyle(color: TableTheme.turnGold, fontSize: 13),
           ),
           const SizedBox(height: 6),
           if (cards.isEmpty)
@@ -402,8 +398,10 @@ class _SeatPanel extends StatelessWidget {
               children: [
                 for (final b in badges)
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: b == 'winner' || b == 'all-in'
                           ? TableTheme.turnGold
@@ -524,11 +522,17 @@ class _ActionBar extends StatelessWidget {
       return Padding(
         padding: const EdgeInsets.all(12),
         child: FilledButton(
-          onPressed: controller.nextRound,
+          onPressed: () {
+            HapticFeedback.lightImpact();
+            controller.nextRound();
+          },
           style: FilledButton.styleFrom(
             backgroundColor: TableTheme.felt,
             minimumSize: const Size.fromHeight(52),
-            textStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            textStyle: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
           ),
           child: const Text('DEAL NEXT ROUND'),
         ),
@@ -583,7 +587,11 @@ class _TurnTimerBar extends StatelessWidget {
           ),
           if (isCritical) ...[
             const SizedBox(width: 8),
-            const Icon(Icons.warning_amber_rounded, color: TableTheme.chip, size: 20),
+            const Icon(
+              Icons.warning_amber_rounded,
+              color: TableTheme.chip,
+              size: 20,
+            ),
           ],
         ],
       ),
@@ -609,9 +617,9 @@ class _BetBarState extends State<_BetBar> {
   int? _manualAmount;
 
   List<int> get _legalBetAmounts => [
-        for (final a in widget.controller.legalActions)
-          if (a is BetAction) a.amount,
-      ];
+    for (final a in widget.controller.legalActions)
+      if (a is BetAction) a.amount,
+  ];
 
   int get _minBet => _legalBetAmounts.isEmpty ? 0 : _legalBetAmounts.first;
   int get _maxBet => _legalBetAmounts.isEmpty ? 0 : _legalBetAmounts.last;
@@ -672,6 +680,11 @@ class _BetBarState extends State<_BetBar> {
   void _bet() {
     final amount = _amountNow;
     if (amount >= _minBet && amount <= _maxBet) {
+      if (amount >= _maxBet) {
+        HapticFeedback.heavyImpact();
+      } else {
+        HapticFeedback.lightImpact();
+      }
       widget.controller.playAction(BetAction(amount));
     }
   }
@@ -702,8 +715,10 @@ class _BetBarState extends State<_BetBar> {
                     ),
                   ),
                   FilledButton(
-                    onPressed: () =>
-                        widget.controller.playAction(const FoldAction()),
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      widget.controller.playAction(const FoldAction());
+                    },
                     style: FilledButton.styleFrom(
                       backgroundColor: TableTheme.chip,
                     ),
@@ -718,8 +733,10 @@ class _BetBarState extends State<_BetBar> {
                   Row(
                     children: [
                       FilledButton(
-                        onPressed: () =>
-                            widget.controller.playAction(const FoldAction()),
+                        onPressed: () {
+                          HapticFeedback.selectionClick();
+                          widget.controller.playAction(const FoldAction());
+                        },
                         style: FilledButton.styleFrom(
                           backgroundColor: TableTheme.chip,
                         ),
@@ -846,7 +863,10 @@ class _BetBarState extends State<_BetBar> {
                       ),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: TableTheme.chip,
-                        side: const BorderSide(color: TableTheme.chip, width: 2),
+                        side: const BorderSide(
+                          color: TableTheme.chip,
+                          width: 2,
+                        ),
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),

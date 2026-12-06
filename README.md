@@ -43,3 +43,9 @@ Milestone 2 is done: the 5 Cards / 3 Cards engine (deterministic state machine,
 ante/sit-out, betting, showdown, turn order, seed + action-log replay) with unit
 tests covering the four worked examples, plus a text debug table
 (`core/bin/play.dart`). See `docs/milestones.md`.
+
+Milestone 3 is done: Texas Hold'em, Pusoy, and Tongits core engines with tests.
+Milestone 4 is done: difficulty/personality bots and a bot-vs-bot harness.
+Milestone 5 UI/asset pass: the 5/3 table uses the CC0 52-card deck and 2-card
+back assets, with coded deal motion and haptic feedback. Licensed sources are
+recorded in `ATTRIBUTIONS.md`.
