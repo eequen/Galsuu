@@ -59,10 +59,6 @@ void main() {
       expect(view.maxBet, 50);
     });
 
-    test('legalActions is never empty', () {
-      expect(makeView().legalActions, isNotEmpty);
-    });
-
     test('GameConfig holds tunable values', () {
       expect(config.ante, 2);
       expect(config.anteCollectionMultiplier, 2);

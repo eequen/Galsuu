@@ -92,13 +92,6 @@ class PlayerView {
     required this.config,
   });
 
-  /// Returns the list of legal actions for this player.
-  List<Action> get legalActions {
-    // If already acted this round and not facing a new bet, can only check/fold
-    // This is simplified - actual logic depends on game state
-    return [const FoldAction()];
-  }
-
   /// Whether this player is the current actor.
   bool get isMyTurn {
     if (currentTurnIndex < 0 || currentTurnIndex >= seatOrder.length) return false;
