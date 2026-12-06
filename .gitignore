@@ -1,0 +1,81 @@
+# Flutter/Dart/Pub
+.dart_tool/
+.packages
+build/
+*.dart_tool/
+.pub-cache/
+
+# Android
+.gradle/
+local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+build/
+captures/
+.externalNativeBuild/
+*.jks
+*.keystore
+key.properties
+google-services.json
+
+# iOS
+*.xcworkspace
+xcuserdata/
+Pods/
+.podfile.local
+*.pbxuser
+*.mode1v3
+*.mode2v3
+*.perspectivev3
+*.xcuserstate
+DerivedData/
+*.ipa
+*.xcarchive
+
+# macOS
+*.xcworkspace
+xcuserdata/
+
+# Linux
+*.so
+
+# Windows
+*.exe
+*.dll
+*.lib
+*.exp
+
+# IDEs
+.idea/
+.vscode/
+*.iml
+*.iws
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Firebase
+google-services.json
+firebase_options.dart
+
+# Environment
+.env
+*.env
+
+# Logs
+*.log
+
+# Test coverage
+coverage/
+*.lcov
+
+# Misc
+*.orig
+*.patch
