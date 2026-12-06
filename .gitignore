@@ -4,6 +4,7 @@
 build/
 *.dart_tool/
 .pub-cache/
+core/pubspec.lock
 
 # Android
 .gradle/
