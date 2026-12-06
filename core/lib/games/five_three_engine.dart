@@ -116,14 +116,15 @@ class FiveThreeEngine {
     if (!canStartRound(state)) return state;
 
     final cfg = state.config;
+    final turnOrder = _nextTurnOrder(state);
     var pot = state.pot;
     final stacks = Map<String, int>.of(state.stacks);
     final satOut = <String>{};
     if (pot < anteThreshold(state)) {
-      for (final p in state.turnOrder) {
+      for (final p in turnOrder) {
         if (stacks[p]! < cfg.ante) satOut.add(p);
       }
-      for (final p in state.turnOrder) {
+      for (final p in turnOrder) {
         if (satOut.contains(p)) continue;
         stacks[p] = stacks[p]! - cfg.ante;
         pot += cfg.ante;
@@ -131,7 +132,7 @@ class FiveThreeEngine {
     }
 
     final roundOrder = [
-      for (final p in state.turnOrder)
+      for (final p in turnOrder)
         if (!satOut.contains(p)) p,
     ];
 
@@ -148,6 +149,7 @@ class FiveThreeEngine {
       roundNumber: state.roundNumber + 1,
       pot: pot,
       stacks: stacks,
+      turnOrder: turnOrder,
       roundOrder: roundOrder,
       hands: hands,
       satOut: satOut,
@@ -264,8 +266,24 @@ class FiveThreeEngine {
     return state;
   }
 
-  Deck _shuffledDeck(int round) {
-    final deck = Deck.newDeck();
+  /// Next round's acting order: the round's winner acts last and the seat
+  /// after them acts first. With no winner the order stays the same
+  /// ([GameConfig.keepOrderOnNoWinner]), otherwise it resets to seat order.
+  List<String> _nextTurnOrder(GameState state) {
+    final winner = state.lastWinner;
+    if (winner == null) {
+      return state.config.keepOrderOnNoWinner
+          ? state.turnOrder
+          : state.seatOrder;
+    }
+    final winnerIndex = state.seatOrder.indexOf(winner);
+    return [
+      ...state.seatOrder.sublist(winnerIndex + 1),
+      ...state.seatOrder.sublist(0, winnerIndex + 1),
+    ];
+  }
+
+  Deck _shuffledDeck(int round) {    final deck = Deck.newDeck();
     if (seed == null) return deck.shuffle(); // secure RNG (AGENTS.md rule 4)
     return deck.shuffle(random: Random(seed! + round));
   }
