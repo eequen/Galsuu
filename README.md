@@ -49,3 +49,6 @@ Milestone 4 is done: difficulty/personality bots and a bot-vs-bot harness.
 Milestone 5 UI/asset pass: the 5/3 table uses the CC0 52-card deck and 2-card
 back assets, with coded deal motion and haptic feedback. Licensed sources are
 recorded in `ATTRIBUTIONS.md`.
+Milestone 6 economy foundation is done: local wallet cache, Google/Firebase
+account adapter, Firestore security rules, and server-authoritative callable
+wallet functions are included. Firebase project credentials remain local.

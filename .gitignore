@@ -5,6 +5,7 @@ build/
 *.dart_tool/
 .pub-cache/
 core/pubspec.lock
+.flutter-plugins-dependencies
 
 # Android
 .gradle/
@@ -76,6 +77,10 @@ firebase_options.dart
 # Test coverage
 coverage/
 *.lcov
+
+# Firebase Functions
+functions/node_modules/
+functions/lib/
 
 # Misc
 *.orig

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:galsuu_core/core.dart';
 
 import '../game/game_controller.dart';
+import '../economy/economy_service.dart';
 import 'table_screen.dart';
 import 'table_theme.dart';
 
@@ -19,6 +20,51 @@ class _HomeScreenState extends State<HomeScreen> {
   int _ante = 2;
   int _stack = 500;
   int _botDelayMs = 450;
+  final _economy = FirebaseEconomyService();
+  int _balance = const EconomyConfig().startingBalance;
+  String _accountLabel = 'Offline';
+  bool _signingIn = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreAccount();
+  }
+
+  Future<void> _restoreAccount() async {
+    final local = await _economy.local.load();
+    if (!mounted) return;
+    setState(() => _balance = local.balance);
+    final account = await _economy.restoreSession();
+    if (!mounted) return;
+    if (account != null) {
+      setState(() {
+        _balance = account.wallet.balance;
+        _accountLabel = account.displayName;
+      });
+    }
+  }
+
+  Future<void> _signIn() async {
+    setState(() => _signingIn = true);
+    try {
+      final account = await _economy.signInWithGoogle();
+      if (!mounted) return;
+      if (account == null) {
+        setState(() => _accountLabel = 'Firebase setup required');
+      } else {
+        setState(() {
+          _balance = account.wallet.balance;
+          _accountLabel = account.displayName;
+        });
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _accountLabel = 'Sign-in unavailable');
+    } finally {
+      if (mounted) setState(() => _signingIn = false);
+    }
+  }
 
   int get _maxPlayers => _variant == GameVariant.fiveCards ? 10 : 17;
 
@@ -32,7 +78,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     controller.start();
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => TableScreen(controller: controller)),
+      MaterialPageRoute<void>(
+        builder: (_) => TableScreen(controller: controller),
+      ),
     );
   }
 
@@ -66,6 +114,48 @@ class _HomeScreenState extends State<HomeScreen> {
                     style: TextStyle(color: TableTheme.chipInk),
                   ),
                   const SizedBox(height: 32),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: TableTheme.feltDark,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: TableTheme.turnGold, width: 1),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'P$_balance',
+                                style: const TextStyle(
+                                  color: TableTheme.turnGold,
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              Text(
+                                _accountLabel,
+                                style: const TextStyle(
+                                  color: TableTheme.chipInk,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        OutlinedButton(
+                          onPressed: _signingIn ? null : _signIn,
+                          child: Text(_signingIn ? 'Signing in…' : 'Google'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
                   Row(
                     children: [
                       for (final v in GameVariant.values)
@@ -205,10 +295,7 @@ class _StepperRow extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(
-                fontSize: 16,
-                color: TableTheme.chipInk,
-              ),
+              style: const TextStyle(fontSize: 16, color: TableTheme.chipInk),
             ),
           ),
           _RoundButton(
@@ -265,10 +352,7 @@ class _ChoiceRow extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(
-                fontSize: 16,
-                color: TableTheme.chipInk,
-              ),
+              style: const TextStyle(fontSize: 16, color: TableTheme.chipInk),
             ),
           ),
           for (final o in options)
