@@ -74,3 +74,14 @@ The engine is a deterministic state machine: `state + action -> new state`. Vali
 | Unconfirmed decisions | `docs/open-questions.md` |
 
 If a doc conflicts with this file, this file wins. If something is unclear or marked **[DEFAULT]**, implement the default as config and note it in `docs/open-questions.md`.
+
+## Git Rules
+
+- Commit in small steps, never in one batch. One commit = one logical change (for example: "add Card and Suit", then "add Deck and shuffle", then "add 5-card evaluator", then its tests).
+- Before every commit, run `dart analyze` and the tests. Commit only if there are no errors and all tests pass. If something fails, fix it first. Never commit broken code, and never use --no-verify.
+- Push to GitHub after each commit (or after 2-3 small commits at most).
+- Commit message format: `type: short description`, where type is feat, fix, test, refactor, docs, or chore. Example: `feat: add 5-card hand evaluator`.
+- Write tests in the same step as the code they cover, or in the commit right after it. Do not postpone them.
+- Never commit secrets or private files: keystores (.jks, .keystore), key.properties, google-services.json, service account keys, .env files, or API keys. Add them to .gitignore. If one is needed, tell the owner how to supply it locally.
+- Never force-push or rewrite history on main. If a push is rejected, tell the owner.
+- If a commit contains a mistake, fix it with a new commit. Do not amend pushed commits.
