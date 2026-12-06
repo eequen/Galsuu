@@ -30,9 +30,16 @@ cd core && dart analyze && dart test
 # Flutter app
 flutter analyze && flutter test
 flutter run
+
+# Text debug table for 5 Cards / 3 Cards (from core/)
+dart run bin/play.dart                    # interactive, you vs bots
+dart run bin/play.dart --variant 3 --auto --seed 42
 ```
 
 ## Status
 
 Milestone 1 is done: core card model, deck, and hand evaluators with unit tests.
-Milestone 2 (5 Cards / 3 Cards engine) is in progress. See `docs/milestones.md`.
+Milestone 2 is done: the 5 Cards / 3 Cards engine (deterministic state machine,
+ante/sit-out, betting, showdown, turn order, seed + action-log replay) with unit
+tests covering the four worked examples, plus a text debug table
+(`core/bin/play.dart`). See `docs/milestones.md`.
