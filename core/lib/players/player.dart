@@ -132,10 +132,50 @@ class GameConfig {
   /// Maximum players for 3 Cards.
   final int maxPlayers3Cards;
 
+  /// Whether turn order stays the same after a round with no winner.
+  /// Default (true) is the open-questions default; when false, the order
+  /// resets to the original seat order instead.
+  final bool keepOrderOnNoWinner;
+
+  /// How many extra multiples of the winning bet come out of the pot.
+  /// The winner gets their bet back plus `payoutMultiplier` times the bet,
+  /// so the default of 1 matches the rules: "bet back plus an equal amount".
+  final int payoutMultiplier;
+
   const GameConfig({
     required this.ante,
     this.anteCollectionMultiplier = 2,
     this.maxPlayers5Cards = 10,
     this.maxPlayers3Cards = 17,
-  });
+    this.keepOrderOnNoWinner = true,
+    this.payoutMultiplier = 1,
+  })  : assert(ante > 0, 'ante must be positive'),
+        assert(anteCollectionMultiplier > 0, 'anteCollectionMultiplier must be positive'),
+        assert(maxPlayers5Cards >= 2),
+        assert(maxPlayers3Cards >= 2),
+        assert(payoutMultiplier >= 0, 'payoutMultiplier cannot be negative');
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is GameConfig &&
+          other.ante == ante &&
+          other.anteCollectionMultiplier == anteCollectionMultiplier &&
+          other.maxPlayers5Cards == maxPlayers5Cards &&
+          other.maxPlayers3Cards == maxPlayers3Cards &&
+          other.keepOrderOnNoWinner == keepOrderOnNoWinner &&
+          other.payoutMultiplier == payoutMultiplier);
+
+  @override
+  int get hashCode => Object.hash(
+        ante,
+        anteCollectionMultiplier,
+        maxPlayers5Cards,
+        maxPlayers3Cards,
+        keepOrderOnNoWinner,
+        payoutMultiplier,
+      );
+
+  @override
+  String toString() => 'GameConfig(ante: $ante, payout: $payoutMultiplier, ...)';
 }

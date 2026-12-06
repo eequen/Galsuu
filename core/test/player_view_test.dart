@@ -64,6 +64,18 @@ void main() {
       expect(config.anteCollectionMultiplier, 2);
       expect(config.maxPlayers5Cards, 10);
       expect(config.maxPlayers3Cards, 17);
+      expect(config.keepOrderOnNoWinner, true);
+      expect(config.payoutMultiplier, 1);
+    });
+
+    test('GameConfig equality compares all tunables', () {
+      expect(const GameConfig(ante: 2), config);
+      expect(const GameConfig(ante: 3), isNot(config));
+      expect(
+        const GameConfig(ante: 2, keepOrderOnNoWinner: false),
+        isNot(config),
+      );
+      expect(const GameConfig(ante: 2, payoutMultiplier: 2), isNot(config));
     });
   });
 
