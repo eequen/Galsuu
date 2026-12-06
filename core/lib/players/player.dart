@@ -8,6 +8,13 @@ sealed class Action {
 /// Fold action.
 class FoldAction extends Action {
   const FoldAction();
+
+  @override
+  bool operator ==(Object other) => other is FoldAction;
+
+  @override
+  int get hashCode => runtimeType.hashCode;
+
   @override
   String toString() => 'Fold';
 }
