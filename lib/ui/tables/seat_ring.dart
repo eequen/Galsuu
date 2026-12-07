@@ -10,7 +10,7 @@ class SeatInfo {
   const SeatInfo({
     required this.id,
     required this.name,
-    required this.stack,
+    this.stack,
     this.initials,
     this.active = false,
     this.folded = false,
@@ -24,7 +24,7 @@ class SeatInfo {
   final String id;
   final String name;
   final String? initials;
-  final int stack;
+  final int? stack;
   final bool active;
   final bool folded;
   final bool dealer;
@@ -41,20 +41,22 @@ class SeatRing extends StatelessWidget {
     super.key,
     required this.seats,
     required this.center,
-    this.height = 250,
+    this.height,
+    this.compact,
   });
 
   final List<SeatInfo> seats;
   final Widget center;
-  final double height;
+  final double? height;
+  final bool? compact;
 
   @override
   Widget build(BuildContext context) {
-    final compact = seats.length > 6;
-    final avatarSize = compact ? 28.0 : 42.0;
+    final compactSeats = compact ?? seats.length > 6;
+    final avatarSize = compactSeats ? 28.0 : 42.0;
     return TableFelt(
       height: height,
-      compact: compact,
+      compact: compactSeats,
       center: center,
       overlayBuilder: (constraints) {
         final cx = constraints.maxWidth / 2;
@@ -72,7 +74,7 @@ class SeatRing extends StatelessWidget {
                 rx: rx,
                 ry: ry,
                 size: avatarSize,
-                compact: compact,
+                compact: compactSeats,
               ),
           ],
         );

@@ -8,7 +8,7 @@ class TableFelt extends StatelessWidget {
   const TableFelt({
     super.key,
     required this.center,
-    this.height = 250,
+    this.height,
     this.compact = false,
     this.overlayBuilder,
   });
@@ -19,19 +19,21 @@ class TableFelt extends StatelessWidget {
   /// Seats and other widgets layered over the felt, sized to the felt area.
   final Widget Function(BoxConstraints constraints)? overlayBuilder;
 
-  final double height;
+  /// Fixed height; null fills the available space.
+  final double? height;
   final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final inset = compact ? 10.0 : 14.0;
+    final radius = height == null ? 36.0 : height! / 2;
     return Container(
       width: double.infinity,
       height: height,
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: TableTheme.wood,
-        borderRadius: BorderRadius.circular(height / 2),
+        borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: TableTheme.brass, width: 3),
         image: const DecorationImage(
           image: AssetImage('assets/textures/wood_rail.jpg'),
@@ -53,7 +55,9 @@ class TableFelt extends StatelessWidget {
           height: double.infinity,
           decoration: BoxDecoration(
             color: TableTheme.felt,
-            borderRadius: BorderRadius.circular((height - inset * 2) / 2),
+            borderRadius: BorderRadius.circular(
+              height == null ? 30.0 : (height! - inset * 2) / 2,
+            ),
             border: Border.all(
               color: TableTheme.brass.withValues(alpha: 0.55),
               width: 1.5,
@@ -70,9 +74,11 @@ class TableFelt extends StatelessWidget {
               Center(child: center),
               if (overlayBuilder != null)
                 Positioned.fill(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) =>
-                        overlayBuilder!(constraints),
+                  child: IgnorePointer(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) =>
+                          overlayBuilder!(constraints),
+                    ),
                   ),
                 ),
             ],

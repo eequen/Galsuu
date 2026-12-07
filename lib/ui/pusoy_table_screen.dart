@@ -5,6 +5,7 @@ import '../game/pusoy_controller.dart';
 import 'card_face.dart';
 import 'galsuu_components.dart';
 import 'table_theme.dart';
+import 'tables/tables.dart';
 
 class PusoyTableScreen extends StatefulWidget {
   const PusoyTableScreen({
@@ -44,39 +45,37 @@ class _PusoyTableScreenState extends State<PusoyTableScreen> {
                 walletBalance: widget.walletBalance,
               ),
               Expanded(
-                child: Container(
-                  margin: const EdgeInsets.fromLTRB(6, 2, 6, 6),
-                  padding: const EdgeInsets.all(7),
-                  decoration: BoxDecoration(
-                    color: TableTheme.wood,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: TableTheme.brass, width: 4),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: TableTheme.cardShadow,
-                        blurRadius: 12,
-                        offset: Offset(0, 4),
+                child: SeatRing(
+                  height: null,
+                  compact: true,
+                  seats: [
+                    for (final id in state.playerIds)
+                      SeatInfo(
+                        id: id,
+                        name: id == 'you' ? 'You' : id.toUpperCase(),
+                        initials: id == 'you' ? 'KT' : null,
+                        dealer: id == state.playerIds[state.selectedSeat],
+                        active: !state.roundComplete && id == 'you',
+                        status: state.arrangements.containsKey(id)
+                            ? 'Ready'
+                            : state.naturals[id] != null
+                            ? 'Natural'
+                            : 'Arranging',
                       ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
-                    child: Container(
-                      decoration: const BoxDecoration(
-                        color: TableTheme.oxblood,
-                        border: Border.fromBorderSide(
-                          BorderSide(color: TableTheme.wood, width: 2),
-                        ),
-                      ),
-                      child: state.roundComplete
-                          ? _ShowdownTable(controller: widget.controller)
-                          : _ArrangementTable(
-                              controller: widget.controller,
-                              selectedRow: _selectedRow,
-                              onSelectRow: (row) =>
-                                  setState(() => _selectedRow = row),
-                            ),
+                  ],
+                  center: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 12,
                     ),
+                    child: state.roundComplete
+                        ? _ShowdownTable(controller: widget.controller)
+                        : _ArrangementTable(
+                            controller: widget.controller,
+                            selectedRow: _selectedRow,
+                            onSelectRow: (row) =>
+                                setState(() => _selectedRow = row),
+                          ),
                   ),
                 ),
               ),

@@ -5,6 +5,7 @@ import '../game/tongits_controller.dart';
 import 'card_face.dart';
 import 'galsuu_components.dart';
 import 'table_theme.dart';
+import 'tables/tables.dart';
 
 class TongitsTableScreen extends StatefulWidget {
   const TongitsTableScreen({
@@ -83,9 +84,7 @@ class _TongitsTableScreenState extends State<TongitsTableScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _OpponentStrip(controller: widget.controller),
-                          const SizedBox(height: 12),
-                          _DiscardArea(state: state),
+                          _TongitsSeatRing(controller: widget.controller),
                           const SizedBox(height: 12),
                           _MeldArea(state: state),
                           const SizedBox(height: 12),
@@ -142,66 +141,46 @@ class _TongitsTableScreenState extends State<TongitsTableScreen> {
   );
 }
 
-class _OpponentStrip extends StatelessWidget {
-  const _OpponentStrip({required this.controller});
+/// Three seats around a felt; stock and discard pile sit in the middle.
+class _TongitsSeatRing extends StatelessWidget {
+  const _TongitsSeatRing({required this.controller});
 
   final TongitsController controller;
 
   @override
   Widget build(BuildContext context) {
     final state = controller.state;
-    return Row(
-      children: [
-        for (final id in state.playerIds.where((id) => id != 'you'))
-          Expanded(
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 4),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: TableTheme.woodDark,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: state.actorId == id
-                      ? TableTheme.turnGold
-                      : const Color(0x664A4438),
-                ),
+    final dealerId = state.playerIds[state.dealerIndex];
+    final seats = [
+      for (final id in state.playerIds)
+        SeatInfo(
+          id: id,
+          name: id == 'you' ? 'You' : id.toUpperCase(),
+          initials: id == 'you' ? 'KT' : null,
+          stack: null,
+          active: !state.isComplete && state.actorId == id,
+          dealer: id == dealerId,
+          status: id == 'you'
+              ? null
+              : '${state.hands[id]?.length ?? 0} cards · '
+                  '${state.melds.where((meld) => meld.ownerId == id).length} melds',
+          miniHand: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CardBack(width: 20),
+              const SizedBox(width: 2),
+              Text(
+                '${state.hands[id]?.length ?? 0}',
+                style: TableTheme.label.copyWith(fontSize: 9),
               ),
-              child: Column(
-                children: [
-                  Text(
-                    id.toUpperCase(),
-                    style: const TextStyle(
-                      color: TableTheme.chipInk,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const CardBack(width: 26),
-                      const SizedBox(width: 3),
-                      Text(
-                        '${state.hands[id]!.length} cards',
-                        style: const TextStyle(
-                          color: TableTheme.turnGold,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                  Text(
-                    '${state.melds.where((meld) => meld.ownerId == id).length} melds',
-                    style: const TextStyle(
-                      color: TableTheme.chipInk,
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            ],
           ),
-      ],
+        ),
+    ];
+    return SeatRing(
+      seats: seats,
+      center: _DiscardArea(state: state),
+      height: 230,
     );
   }
 }

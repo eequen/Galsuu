@@ -9,7 +9,7 @@ class SeatAvatar extends StatelessWidget {
   const SeatAvatar({
     super.key,
     required this.name,
-    required this.stack,
+    this.stack,
     this.initials,
     this.active = false,
     this.folded = false,
@@ -23,7 +23,7 @@ class SeatAvatar extends StatelessWidget {
   });
 
   final String name;
-  final int stack;
+  final int? stack;
   final String? initials;
   final bool active;
   final bool folded;
@@ -114,13 +114,14 @@ class SeatAvatar extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            Text(
-              TableTheme.formatMoney(stack),
-              style: TableTheme.money.copyWith(
-                color: TableTheme.brass,
-                fontSize: 11,
+            if (stack != null)
+              Text(
+                TableTheme.formatMoney(stack!),
+                style: TableTheme.money.copyWith(
+                  color: TableTheme.brass,
+                  fontSize: 11,
+                ),
               ),
-            ),
             const SizedBox(height: 3),
             _ChipStack(allIn: allIn),
           ],

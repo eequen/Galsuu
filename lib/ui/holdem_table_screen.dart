@@ -5,6 +5,7 @@ import '../game/holdem_controller.dart';
 import 'card_face.dart';
 import 'galsuu_components.dart';
 import 'table_theme.dart';
+import 'tables/tables.dart';
 
 class HoldemTableScreen extends StatelessWidget {
   const HoldemTableScreen({
@@ -70,9 +71,7 @@ class HoldemTableScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _OpponentSeats(controller: controller),
-                      const SizedBox(height: 18),
-                      _BoardPanel(controller: controller),
+                      _HoldemSeatRing(controller: controller),
                       const SizedBox(height: 16),
                       _HumanCards(controller: controller),
                       if (state.isComplete) ...[
@@ -92,71 +91,57 @@ class HoldemTableScreen extends StatelessWidget {
   );
 }
 
-class _OpponentSeats extends StatelessWidget {
-  const _OpponentSeats({required this.controller});
+/// Seats arranged around the felt; the board sits in the middle.
+class _HoldemSeatRing extends StatelessWidget {
+  const _HoldemSeatRing({required this.controller});
 
   final HoldemController controller;
 
   @override
   Widget build(BuildContext context) {
     final state = controller.state;
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      alignment: WrapAlignment.center,
+    final dealerId = state.playerIds[state.dealerIndex];
+    final seats = [
+      for (final id in state.playerIds)
+        SeatInfo(
+          id: id,
+          name: id == 'you' ? 'You' : id,
+          initials: id == 'you' ? 'KT' : null,
+          stack: state.stacks[id] ?? 0,
+          active: !state.isComplete && state.actorId == id,
+          folded: state.folded.contains(id),
+          allIn: state.allIn.contains(id),
+          dealer: id == dealerId,
+          status: state.folded.contains(id)
+              ? 'Fold'
+              : state.allIn.contains(id)
+              ? 'All-in'
+              : id == state.playerIds[state.smallBlindIndex]
+              ? 'SB'
+              : id == state.playerIds[state.bigBlindIndex]
+              ? 'BB'
+              : null,
+          miniHand: _holeCardsFor(id, state),
+        ),
+    ];
+    return SeatRing(
+      seats: seats,
+      center: _BoardPanel(controller: controller),
+      height: 260,
+    );
+  }
+
+  Widget? _holeCardsFor(String id, TexasHoldemState state) {
+    final cards = state.holeCards[id];
+    if (cards == null || cards.isEmpty) return null;
+    final show = state.isComplete && !state.folded.contains(id) || id == 'you';
+    return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        for (final id in state.activePlayerIds.where((id) => id != 'you'))
-          Container(
-            width: 148,
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: TableTheme.woodDark,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: state.actorId == id
-                    ? TableTheme.turnGold
-                    : const Color(0x665B4733),
-                width: state.actorId == id ? 2 : 1,
-              ),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  '$id · ${TableTheme.formatMoney(state.stacks[id]!)}',
-                  style: const TextStyle(
-                    color: TableTheme.chipInk,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 5),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    for (var index = 0; index < 2; index++)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 2),
-                        child: state.isComplete && !state.folded.contains(id)
-                            ? CardFace(
-                                card: state.holeCards[id]![index],
-                                width: 32,
-                              )
-                            : const CardBack(width: 32),
-                      ),
-                  ],
-                ),
-                Text(
-                  state.folded.contains(id)
-                      ? 'FOLDED'
-                      : state.allIn.contains(id)
-                      ? 'ALL IN'
-                      : 'BET ${TableTheme.formatMoney(state.streetContributions[id]!)}',
-                  style: const TextStyle(
-                    color: TableTheme.turnGold,
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ),
+        for (final card in cards)
+          Padding(
+            padding: const EdgeInsets.only(right: 1),
+            child: show ? CardFace(card: card, width: 18) : const CardBack(width: 18),
           ),
       ],
     );

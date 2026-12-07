@@ -10,8 +10,41 @@ import 'package:cardgame/ui/card_face.dart';
 import 'package:cardgame/ui/pusoy_table_screen.dart';
 import 'package:cardgame/ui/table_screen.dart';
 import 'package:cardgame/ui/tongits_table_screen.dart';
+import 'package:cardgame/ui/tables/tables.dart';
 
 void main() {
+  testWidgets('seat ring fits 2 and 17 seats on a phone', (
+    WidgetTester tester,
+  ) async {
+    for (final count in [2, 17]) {
+      await tester.binding.setSurfaceSize(const Size(360, 640));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final seats = [
+        for (var i = 0; i < count; i++)
+          SeatInfo(
+            id: i == 0 ? 'you' : 'bot$i',
+            name: i == 0 ? 'You' : 'bot$i',
+            initials: i == 0 ? 'KT' : null,
+            stack: 500,
+          ),
+      ];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SeatRing(
+              seats: seats,
+              center: const Text('POT'),
+              height: 250,
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull, reason: '$count seats');
+      expect(find.text('POT'), findsOneWidget);
+      expect(find.byType(SeatAvatar), findsNWidgets(count));
+    }
+  });
+
   testWidgets('home screen offers all five solo games', (
     WidgetTester tester,
   ) async {
