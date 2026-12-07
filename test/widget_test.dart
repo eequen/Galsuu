@@ -3,19 +3,161 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:galsuu_core/core.dart';
 
 import 'package:cardgame/game/game_controller.dart';
+import 'package:cardgame/game/pusoy_controller.dart';
+import 'package:cardgame/game/tongits_controller.dart';
 import 'package:cardgame/main.dart';
+import 'package:cardgame/ui/card_face.dart';
+import 'package:cardgame/ui/pusoy_table_screen.dart';
 import 'package:cardgame/ui/table_screen.dart';
+import 'package:cardgame/ui/tongits_table_screen.dart';
 
 void main() {
-  testWidgets('home screen offers both variants and a play button', (
+  testWidgets('home screen offers all five solo games', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const GalsuuApp());
 
-    expect(find.text('GALSUU'), findsOneWidget);
+    expect(find.text('Ready to play?'), findsOneWidget);
+    expect(find.text('CHOOSE YOUR GAME'), findsOneWidget);
     expect(find.text('5 Cards'), findsOneWidget);
     expect(find.text('3 Cards'), findsOneWidget);
-    expect(find.text('PLAY'), findsOneWidget);
+    expect(find.text('Hold’em'), findsOneWidget);
+    expect(find.text('Tongits'), findsOneWidget);
+    expect(find.text('Pusoy'), findsOneWidget);
+  });
+
+  testWidgets('Pusoy setup fixes four seats and offers seat selection', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const GalsuuApp());
+    await tester.ensureVisible(find.text('Pusoy'));
+    await tester.tap(find.text('Pusoy'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('NUMBER OF PLAYERS'), findsOneWidget);
+    expect(find.text('4 · FIXED'), findsOneWidget);
+    expect(find.text('YOUR SEAT'), findsOneWidget);
+    expect(find.text('SEAT 1'), findsWidgets);
+    expect(find.text('Starting stack'), findsNothing);
+  });
+
+  testWidgets('Tongits opens a real solo table with the first discard step', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const GalsuuApp());
+    await tester.ensureVisible(find.text('Tongits'));
+    await tester.tap(find.text('Tongits'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('START SOLO TABLE'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('TONGITS · TABLE 3'), findsOneWidget);
+    expect(find.textContaining('YOUR HAND · 13 CARDS'), findsOneWidget);
+    expect(find.text('Select card(s) to see valid actions'), findsOneWidget);
+  });
+
+  testWidgets('Tongits challenge sheet fits common phone sizes', (
+    tester,
+  ) async {
+    for (final size in [const Size(360, 640), const Size(412, 915)]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      final controller = await _findHumanTongitsChallenge(tester);
+
+      await tester.pumpWidget(
+        MaterialApp(home: TongitsTableScreen(controller: controller)),
+      );
+      await tester.pump();
+
+      expect(find.text('DRAW CALLED'), findsOneWidget);
+      expect(find.text('CHALLENGE'), findsOneWidget);
+      expect(find.text('CALLER · ?? PTS'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
+
+  testWidgets('Texas Hold’em opens a table with private and community cards', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const GalsuuApp());
+    await tester.ensureVisible(find.text('Hold’em'));
+    await tester.tap(find.text('Hold’em'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('START SOLO TABLE'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+
+    expect(find.textContaining('HOLD’EM · TABLE 2 · HAND'), findsOneWidget);
+    expect(find.text('YOUR HAND'), findsOneWidget);
+    expect(find.textContaining('POT ₱'), findsWidgets);
+  });
+
+  testWidgets('Pusoy opens a table and resolves a dealt natural immediately', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const GalsuuApp());
+    await tester.ensureVisible(find.text('Pusoy'));
+    await tester.tap(find.text('Pusoy'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('START SOLO TABLE'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('PUSOY · ROUND 1 / 12'), findsOneWidget);
+    final arranging = find.textContaining('YOUR HAND').evaluate().isNotEmpty;
+    final natural = find
+        .textContaining('POINTS PER OPPONENT')
+        .evaluate()
+        .isNotEmpty;
+    expect(arranging || natural, isTrue);
+  });
+
+  testWidgets('Pusoy arrangement fits common phone widths', (tester) async {
+    for (final size in [const Size(360, 640), const Size(412, 915)]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      final controller = PusoyController(selectedSeat: 0, ante: 2, seed: 1)
+        ..start();
+      expect(controller.roundOver, isFalse);
+
+      await tester.pumpWidget(
+        MaterialApp(home: PusoyTableScreen(controller: controller)),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: 'Dealt hand at $size');
+      await tester.tap(find.text('START ARRANGING'));
+      await tester.pump();
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'Started arrange at $size',
+      );
+      expect(find.text('FRONT'), findsOneWidget);
+      expect(find.text('MIDDLE'), findsOneWidget);
+      expect(find.text('BACK'), findsOneWidget);
+      await tester.tap(find.text('FRONT'));
+      await tester.ensureVisible(find.byType(CardFace).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CardFace).first);
+      await tester.pump();
+      expect(find.text('1/3'), findsOneWidget);
+      await tester.tap(find.text('AUTO-ARRANGE'));
+      await tester.pump();
+
+      expect(find.text('VALID · BACK ≥ MIDDLE ≥ FRONT'), findsOneWidget);
+      expect(tester.takeException(), isNull, reason: 'Auto-arranged at $size');
+      await tester.tap(find.text('CONFIRM'));
+      await tester.pump();
+      expect(find.text('ROUND NET'), findsOneWidget);
+      expect(find.byType(CardFace), findsNWidgets(52));
+      expect(tester.takeException(), isNull, reason: 'Showdown at $size');
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
   });
 
   testWidgets('play opens a table with pot, seats, and the human turn', (
@@ -41,14 +183,69 @@ void main() {
     // Round 1 was dealt: pot shows the collected antes (4 players x 2).
     expect(find.text('POT'), findsOneWidget);
     // Pot amount appears somewhere
-    expect(find.text('8'), findsWidgets);
+    expect(find.text('₱8'), findsOneWidget);
     expect(find.text('Your turn'), findsOneWidget);
-    // Human shown in bottom rail as "you"
-    expect(find.textContaining('you'), findsOneWidget);
-    expect(find.textContaining('bot1'), findsWidgets);
+    expect(find.text('YOUR HAND'), findsOneWidget);
+    expect(find.text('B'), findsNWidgets(3));
+    expect(find.text('KT'), findsOneWidget);
     expect(find.text('FOLD'), findsOneWidget);
     expect(find.text('BET'), findsOneWidget);
 
     controller.dispose();
   });
+}
+
+Future<TongitsController> _findHumanTongitsChallenge(
+  WidgetTester tester,
+) async {
+  for (var seed = 0; seed < 20; seed++) {
+    final controller = TongitsController(
+      ante: 2,
+      seed: seed,
+      botDelay: Duration.zero,
+    )..start();
+    for (
+      var turn = 0;
+      turn < 300 && !controller.humanChallenge && !controller.roundOver;
+      turn++
+    ) {
+      if (controller.humanTurn) {
+        final legal = controller.legalActions;
+        TongitsAction? action;
+        switch (controller.state.phase) {
+          case TongitsTurnPhase.initialDiscard:
+          case TongitsTurnPhase.discard:
+            final discards = legal.whereType<TongitsDiscard>();
+            if (discards.isNotEmpty) action = discards.first;
+          case TongitsTurnPhase.draw:
+            final pickup = legal.whereType<TongitsTakeDiscardMeld>();
+            final stock = legal.whereType<TongitsDrawStock>();
+            if (pickup.isNotEmpty) {
+              action = pickup.first;
+            } else if (stock.isNotEmpty) {
+              action = stock.first;
+            }
+          case TongitsTurnPhase.meld:
+            final melds = legal.whereType<TongitsLayMeld>();
+            final sapaw = legal.whereType<TongitsSapaw>();
+            final discards = legal.whereType<TongitsDiscard>();
+            if (melds.isNotEmpty) {
+              action = melds.first;
+            } else if (sapaw.isNotEmpty) {
+              action = sapaw.first;
+            } else if (discards.isNotEmpty) {
+              action = discards.first;
+            }
+          case TongitsTurnPhase.response:
+          case TongitsTurnPhase.finished:
+            break;
+        }
+        if (action != null) controller.playAction(action);
+      }
+      await tester.pump(const Duration(milliseconds: 1));
+    }
+    if (controller.humanChallenge) return controller;
+    controller.dispose();
+  }
+  throw StateError('No seeded Tongits hand reached a human challenge');
 }
