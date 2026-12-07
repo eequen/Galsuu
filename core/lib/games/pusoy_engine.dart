@@ -60,18 +60,16 @@ class PusoyArrangement {
     };
     final category = middleCategory.compareTo(frontCategory);
     if (category != 0) return category;
-    final middleMain =
-        middle.mainCards.isEmpty ? middle.kickers : middle.mainCards;
-    final frontMain = front.mainCards.isEmpty ? front.kickers : front.mainCards;
-    for (var i = 0; i < middleMain.length && i < frontMain.length; i++) {
+    final middleCards = middle.comparisonCards;
+    final frontCards = front.comparisonCards;
+    for (var i = 0; i < middleCards.length && i < frontCards.length; i++) {
       final value =
-          middleMain[i].rank.highValue.compareTo(frontMain[i].rank.highValue);
+          middleCards[i].rank.highValue.compareTo(frontCards[i].rank.highValue);
       if (value != 0) return value;
     }
-    return middleMain.isEmpty
-        ? 0
-        : middleMain.first.rank.highValue
-            .compareTo(frontMain.isEmpty ? 0 : frontMain.first.rank.highValue);
+    if (middleCards.isEmpty || frontCards.isEmpty) return 0;
+    return middleCards.first.suit.tiebreakOrder
+        .compareTo(frontCards.first.suit.tiebreakOrder);
   }
 }
 
@@ -113,6 +111,9 @@ class PusoyNaturalDetector {
     if (cards.length != 13) {
       throw ArgumentError('A Pusoy natural requires exactly 13 cards');
     }
+    if (cards.map((card) => card.index).toSet().length != cards.length) {
+      throw ArgumentError('A Pusoy natural cannot contain duplicate cards');
+    }
     if (_isCleanDragon(cards)) {
       return PusoyNaturalValue(PusoyNatural.cleanDragon, 36);
     }
@@ -120,7 +121,7 @@ class PusoyNaturalDetector {
     if (_royaltyCount(cards) >= 12) {
       return const PusoyNaturalValue(PusoyNatural.twelveRoyalties, 10);
     }
-    if (_countStraightFlushes(cards) >= 3) {
+    if (_hasThreeStraightFlushes(cards)) {
       return const PusoyNaturalValue(PusoyNatural.threeStraightFlushes, 8);
     }
     if (_countTrips(cards) >= 4) {
@@ -132,10 +133,10 @@ class PusoyNaturalDetector {
     if (_countPairs(cards) >= 6) {
       return const PusoyNaturalValue(PusoyNatural.sixPairs, 4);
     }
-    if (_countFlushes(cards) >= 3) {
+    if (_hasThreeFlushes(cards)) {
       return const PusoyNaturalValue(PusoyNatural.threeFlushes, 4);
     }
-    if (_countStraights(cards) >= 3) {
+    if (_hasThreeStraights(cards)) {
       return const PusoyNaturalValue(PusoyNatural.threeStraights, 4);
     }
     if (cards.every((c) => c.rank.highValue >= 8)) {
@@ -180,61 +181,103 @@ class PusoyNaturalDetector {
     return counts.values.where((count) => count >= 3).length;
   }
 
-  static int _countFlushes(List<Card> cards) {
-    var count = 0;
-    for (var a = 0; a < cards.length - 4; a++) {
-      for (var b = a + 1; b < cards.length - 3; b++) {
-        for (var c = b + 1; c < cards.length - 2; c++) {
-          for (var d = c + 1; d < cards.length - 1; d++) {
-            for (var e = d + 1; e < cards.length; e++) {
-              final five = [cards[a], cards[b], cards[c], cards[d], cards[e]];
-              if (five.every((card) => card.suit == five.first.suit)) count++;
-            }
+  static bool _hasThreeFlushes(List<Card> cards) {
+    final actualCounts = {
+      for (final suit in Suit.values)
+        suit: cards.where((card) => card.suit == suit).length,
+    };
+    for (final backSuit in Suit.values) {
+      for (final middleSuit in Suit.values) {
+        for (final frontSuit in Suit.values) {
+          final requiredCounts = {
+            for (final suit in Suit.values)
+              suit: (backSuit == suit ? 5 : 0) +
+                  (middleSuit == suit ? 5 : 0) +
+                  (frontSuit == suit ? 3 : 0),
+          };
+          if (Suit.values.every(
+            (suit) => actualCounts[suit] == requiredCounts[suit],
+          )) {
+            return true;
           }
         }
       }
     }
-    return count;
+    return false;
   }
 
-  static int _countStraights(List<Card> cards) {
-    var count = 0;
-    for (var a = 0; a < cards.length - 4; a++) {
-      for (var b = a + 1; b < cards.length - 3; b++) {
-        for (var c = b + 1; c < cards.length - 2; c++) {
-          for (var d = c + 1; d < cards.length - 1; d++) {
-            for (var e = d + 1; e < cards.length; e++) {
-              final result = const Evaluator5().evaluate(
-                [cards[a], cards[b], cards[c], cards[d], cards[e]],
-              );
-              if (result.rank == HandRank5.straight ||
-                  result.rank == HandRank5.straightFlush) {
-                count++;
-              }
-            }
-          }
-        }
-      }
-    }
-    return count;
+  static bool _hasThreeStraights(List<Card> cards) {
+    final groups = _fiveCardGroups(
+        cards,
+        (result) =>
+            result.rank == HandRank5.straight ||
+            result.rank == HandRank5.straightFlush);
+    return _hasTwoFiveCardGroupsAndRun(cards, groups, sameSuit: false);
   }
 
-  static int _countStraightFlushes(List<Card> cards) {
-    var count = 0;
-    for (var a = 0; a < cards.length - 4; a++) {
-      for (var b = a + 1; b < cards.length - 3; b++) {
-        for (var c = b + 1; c < cards.length - 2; c++) {
-          for (var d = c + 1; d < cards.length - 1; d++) {
-            for (var e = d + 1; e < cards.length; e++) {
-              final five = [cards[a], cards[b], cards[c], cards[d], cards[e]];
-              final result = const Evaluator5().evaluate(five);
-              if (result.rank == HandRank5.straightFlush) count++;
-            }
-          }
-        }
+  static bool _hasThreeStraightFlushes(List<Card> cards) {
+    final groups = _fiveCardGroups(
+      cards,
+      (result) => result.rank == HandRank5.straightFlush,
+    );
+    return _hasTwoFiveCardGroupsAndRun(cards, groups, sameSuit: true);
+  }
+
+  static List<List<Card>> _fiveCardGroups(
+    List<Card> cards,
+    bool Function(HandResult5) predicate,
+  ) {
+    final groups = <List<Card>>[];
+    final selected = <Card>[];
+    void visit(int start) {
+      if (selected.length == 5) {
+        final group = List<Card>.of(selected);
+        if (predicate(const Evaluator5().evaluate(group))) groups.add(group);
+        return;
+      }
+      for (var index = start; index < cards.length; index++) {
+        selected.add(cards[index]);
+        visit(index + 1);
+        selected.removeLast();
       }
     }
-    return count;
+
+    visit(0);
+    return groups;
+  }
+
+  static bool _hasTwoFiveCardGroupsAndRun(
+    List<Card> cards,
+    List<List<Card>> groups, {
+    required bool sameSuit,
+  }) {
+    for (var first = 0; first < groups.length; first++) {
+      for (var second = first + 1; second < groups.length; second++) {
+        final used = {...groups[first], ...groups[second]};
+        if (used.length != 10) continue;
+        final remaining = cards.where((card) => !used.contains(card)).toList();
+        if (_isThreeCardRun(remaining, sameSuit: sameSuit)) return true;
+      }
+    }
+    return false;
+  }
+
+  static bool _isThreeCardRun(
+    List<Card> cards, {
+    required bool sameSuit,
+  }) {
+    if (cards.length != 3 ||
+        (sameSuit && cards.any((card) => card.suit != cards.first.suit))) {
+      return false;
+    }
+    final values = cards
+        .map((card) => card.rank == Rank.ace ? 1 : card.rank.highValue)
+        .toSet()
+        .toList()
+      ..sort();
+    return values.length == 3 &&
+        values[1] == values[0] + 1 &&
+        values[2] == values[1] + 1;
   }
 }
 
