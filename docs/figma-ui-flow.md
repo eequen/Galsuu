@@ -67,12 +67,12 @@ configurable defaults. Do not add paid purchases based only on the mock shop.
   tables share the new header, wallet pill, and phase tracker; Hold'em has
   labeled community-card slots and compact raise choices, Tongits has an
   overlapping selectable hand and a timed challenge sheet. Pusoy uses its
-  red-felt, gold-rimmed oval table; its arrangement screen groups cards into
-  explicit Front (3), Middle (5), and Back (5) lanes, with tap/drag assignment,
-  auto-arrange, validity feedback, and a 60-second timer that submits the best
-  legal split on timeout. Opponent cards stay hidden until showdown, where all
-  submitted hands are shown in three rows with engine-backed row comparisons
-  and round/match totals.
+  red-felt, gold-rimmed oval table; all 13 cards start in explicit Front (3),
+  Middle (5), and Back (5) lanes and can be swapped by tapping two cards or
+  dragging one onto another. Clear re-deals the rows, while auto-arrange,
+  validity feedback, and the 60-second timeout remain available. Opponent
+  cards stay hidden until showdown, where submitted hands appear in three rows
+  with engine-backed row comparisons and round/match totals.
 - Widget tests cover Pusoy arrangement and showdown layouts and the Tongits
   challenge layout at 360x640 and 412x915. No Android emulator or physical
   device is connected for manual visual review.

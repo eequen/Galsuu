@@ -22,7 +22,7 @@ class PusoyTableScreen extends StatefulWidget {
 }
 
 class _PusoyTableScreenState extends State<PusoyTableScreen> {
-  PusoyRow _selectedRow = PusoyRow.back;
+  Card? _selectedCard;
 
   @override
   void dispose() {
@@ -49,7 +49,8 @@ class _PusoyTableScreenState extends State<PusoyTableScreen> {
                 child: state.matchComplete
                     ? WinnerBanner(
                         title: '${_leader(state).toUpperCase()} WINS THE MATCH',
-                        subtitle: 'Final round ${state.roundNumber} of ${state.config.rounds}',
+                        subtitle:
+                            'Final round ${state.roundNumber} of ${state.config.rounds}',
                       )
                     : state.roundComplete
                     ? WinnerBanner(
@@ -85,8 +86,8 @@ class _PusoyTableScreenState extends State<PusoyTableScreen> {
                             highlighted: highlighted == id,
                             handLabel: shown.contains(id)
                                 ? (state.arrangements[id]?.backResult.rank.name
-                                            .toUpperCase() ??
-                                        'NATURAL')
+                                          .toUpperCase() ??
+                                      'NATURAL')
                                 : null,
                             status: state.arrangements.containsKey(id)
                                 ? 'Ready'
@@ -104,22 +105,39 @@ class _PusoyTableScreenState extends State<PusoyTableScreen> {
                             ? _ShowdownTable(controller: widget.controller)
                             : _ArrangementTable(
                                 controller: widget.controller,
-                                selectedRow: _selectedRow,
-                                onSelectRow: (row) =>
-                                    setState(() => _selectedRow = row),
+                                selectedCard: _selectedCard,
+                                onCardTap: _handleCardTap,
                               ),
                       ),
                     );
                   },
                 ),
               ),
-              _PusoyActions(controller: widget.controller),
+              _PusoyActions(
+                controller: widget.controller,
+                onResetSelection: () {
+                  if (_selectedCard != null) {
+                    setState(() => _selectedCard = null);
+                  }
+                },
+              ),
             ],
           ),
         ),
       );
     },
   );
+
+  void _handleCardTap(Card card) {
+    if (!widget.controller.isArranging) return;
+    final selected = _selectedCard;
+    if (selected == null || selected == card) {
+      setState(() => _selectedCard = selected == card ? null : card);
+      return;
+    }
+    widget.controller.swapCards(selected, card);
+    setState(() => _selectedCard = null);
+  }
 }
 
 String _leader(PusoyMatchState state) {
@@ -232,13 +250,13 @@ class _StandingsDialog extends StatelessWidget {
 class _ArrangementTable extends StatelessWidget {
   const _ArrangementTable({
     required this.controller,
-    required this.selectedRow,
-    required this.onSelectRow,
+    required this.selectedCard,
+    required this.onCardTap,
   });
 
   final PusoyController controller;
-  final PusoyRow selectedRow;
-  final ValueChanged<PusoyRow> onSelectRow;
+  final Card? selectedCard;
+  final ValueChanged<Card> onCardTap;
 
   @override
   Widget build(BuildContext context) {
@@ -253,37 +271,38 @@ class _ArrangementTable extends StatelessWidget {
             _ArrangementTimer(controller: controller),
           const SizedBox(height: 9),
           _ArrangementSeats(controller: controller),
-          if (controller.isArranging) ...[
-            const SizedBox(height: 9),
-            _RowPanel(
-              row: PusoyRow.front,
-              label: 'FRONT',
-              cards: controller.front,
-              selected: selectedRow == PusoyRow.front,
-              onTap: () => onSelectRow(PusoyRow.front),
-              onCardDropped: controller.assign,
-            ),
-            _RowPanel(
-              row: PusoyRow.middle,
-              label: 'MIDDLE',
-              cards: controller.middle,
-              selected: selectedRow == PusoyRow.middle,
-              onTap: () => onSelectRow(PusoyRow.middle),
-              onCardDropped: controller.assign,
-            ),
-            _RowPanel(
-              row: PusoyRow.back,
-              label: 'BACK',
-              cards: controller.back,
-              selected: selectedRow == PusoyRow.back,
-              onTap: () => onSelectRow(PusoyRow.back),
-              onCardDropped: controller.assign,
-            ),
-            const SizedBox(height: 2),
-            _ArrangementValidity(controller: controller),
-          ],
           const SizedBox(height: 9),
-          _HumanHand(controller: controller, selectedRow: selectedRow),
+          for (final row in PusoyRow.values.reversed)
+            _RowPanel(
+              row: row,
+              label: switch (row) {
+                PusoyRow.front => 'FRONT',
+                PusoyRow.middle => 'MIDDLE',
+                PusoyRow.back => 'BACK',
+              },
+              cards: switch (row) {
+                PusoyRow.front => controller.front,
+                PusoyRow.middle => controller.middle,
+                PusoyRow.back => controller.back,
+              },
+              selectedCard: selectedCard,
+              enabled: controller.isArranging,
+              onCardTap: onCardTap,
+              onCardsDropped: controller.swapCards,
+            ),
+          const SizedBox(height: 2),
+          _ArrangementValidity(controller: controller),
+          const SizedBox(height: 9),
+          Text(
+            controller.isArranging
+                ? 'TAP TWO CARDS TO SWAP · OR DRAG ONE ONTO ANOTHER'
+                : 'YOUR 13 CARDS ARE DEALT INTO FRONT / MIDDLE / BACK',
+            textAlign: TextAlign.center,
+            style: TableTheme.label.copyWith(
+              color: TableTheme.cream.withValues(alpha: 0.8),
+              fontSize: 8,
+            ),
+          ),
         ],
       ),
     );
@@ -978,37 +997,39 @@ class _RowPanel extends StatelessWidget {
     required this.row,
     required this.label,
     required this.cards,
-    required this.selected,
-    required this.onTap,
-    required this.onCardDropped,
+    required this.selectedCard,
+    required this.enabled,
+    required this.onCardTap,
+    required this.onCardsDropped,
   });
 
   final PusoyRow row;
   final String label;
   final List<Card> cards;
-  final bool selected;
-  final VoidCallback onTap;
-  final void Function(Card card, PusoyRow row) onCardDropped;
+  final Card? selectedCard;
+  final bool enabled;
+  final ValueChanged<Card> onCardTap;
+  final void Function(Card first, Card second) onCardsDropped;
 
   @override
-  Widget build(BuildContext context) => DragTarget<Card>(
-    onWillAcceptWithDetails: (_) => true,
-    onAcceptWithDetails: (details) => onCardDropped(details.data, row),
-    builder: (context, candidates, rejected) => GestureDetector(
-      onTap: onTap,
-      child: Container(
+  Widget build(BuildContext context) {
+    final selectedRow = selectedCard != null && cards.contains(selectedCard);
+    return DragTarget<Card>(
+      onWillAcceptWithDetails: (details) =>
+          enabled && cards.any((card) => card != details.data),
+      builder: (context, candidates, rejected) => Container(
         margin: const EdgeInsets.only(bottom: 7),
         padding: const EdgeInsets.fromLTRB(7, 6, 7, 7),
         decoration: BoxDecoration(
-          color: candidates.isNotEmpty || selected
+          color: candidates.isNotEmpty || selectedRow
               ? TableTheme.woodLight
               : TableTheme.ink.withValues(alpha: 0.8),
           borderRadius: BorderRadius.circular(9),
           border: Border.all(
-            color: candidates.isNotEmpty || selected
+            color: candidates.isNotEmpty || selectedRow
                 ? TableTheme.brass
                 : TableTheme.cream.withValues(alpha: 0.18),
-            width: candidates.isNotEmpty || selected ? 2 : 1,
+            width: candidates.isNotEmpty || selectedRow ? 2 : 1,
           ),
         ),
         child: Column(
@@ -1019,7 +1040,7 @@ class _RowPanel extends StatelessWidget {
                 Text(
                   label,
                   style: TableTheme.label.copyWith(
-                    color: selected ? TableTheme.brass : TableTheme.cream,
+                    color: selectedRow ? TableTheme.brass : TableTheme.cream,
                     fontSize: 9,
                   ),
                 ),
@@ -1030,7 +1051,9 @@ class _RowPanel extends StatelessWidget {
                 ),
                 const Spacer(),
                 Text(
-                  selected ? 'SELECTED · TAP A CARD' : 'TAP ROW TO SELECT',
+                  enabled
+                      ? (selectedRow ? 'TAP A CARD TO SWAP' : 'DRAG TO SWAP')
+                      : 'READY',
                   style: TableTheme.label.copyWith(fontSize: 7),
                 ),
               ],
@@ -1039,30 +1062,71 @@ class _RowPanel extends StatelessWidget {
             Wrap(
               spacing: 3,
               children: [
-                for (final card in cards) CardFace(card: card, width: 30),
-                for (
-                  var index = cards.length;
-                  index < (row == PusoyRow.front ? 3 : 5);
-                  index++
-                )
-                  Container(
-                    width: 30,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: TableTheme.cream.withValues(alpha: 0.04),
-                      borderRadius: BorderRadius.circular(3),
-                      border: Border.all(
-                        color: TableTheme.brass.withValues(alpha: 0.35),
-                      ),
-                    ),
+                for (final card in cards)
+                  _ArrangementCard(
+                    card: card,
+                    selected: card == selectedCard,
+                    enabled: enabled,
+                    onTap: () => onCardTap(card),
+                    onDropped: (dragged) => onCardsDropped(dragged, card),
                   ),
               ],
             ),
           ],
         ),
       ),
-    ),
-  );
+      onAcceptWithDetails: (details) {
+        final target = cards.firstWhere(
+          (card) => card != details.data,
+          orElse: () => details.data,
+        );
+        onCardsDropped(details.data, target);
+      },
+    );
+  }
+}
+
+class _ArrangementCard extends StatelessWidget {
+  const _ArrangementCard({
+    required this.card,
+    required this.selected,
+    required this.enabled,
+    required this.onTap,
+    required this.onDropped,
+  });
+
+  final Card card;
+  final bool selected;
+  final bool enabled;
+  final VoidCallback onTap;
+  final ValueChanged<Card> onDropped;
+
+  @override
+  Widget build(BuildContext context) {
+    final face = CardFace(card: card, width: 30, selected: selected);
+    if (!enabled) return face;
+    return DragTarget<Card>(
+      onWillAcceptWithDetails: (details) => details.data != card,
+      onAcceptWithDetails: (details) => onDropped(details.data),
+      builder: (context, candidates, rejected) => LongPressDraggable<Card>(
+        data: card,
+        dragAnchorStrategy: pointerDragAnchorStrategy,
+        feedback: Material(
+          color: Colors.transparent,
+          child: CardFace(card: card, width: 36, selected: true),
+        ),
+        childWhenDragging: CardFace(card: card, width: 30, dimmed: true),
+        child: GestureDetector(
+          onTap: onTap,
+          child: CardFace(
+            card: card,
+            width: 30,
+            selected: selected || candidates.isNotEmpty,
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _ArrangementValidity extends StatelessWidget {
@@ -1080,7 +1144,7 @@ class _ArrangementValidity extends StatelessWidget {
         ? TableTheme.danger
         : TableTheme.win;
     final label = !complete
-        ? '${controller.unplacedCount} UNPLACED · COMPLETE ALL THREE ROWS'
+        ? 'INCOMPLETE · DEAL AGAIN OR RESET THE ROWS'
         : foul
         ? 'FOUL · BACK MUST BEAT MIDDLE, MIDDLE MUST BEAT FRONT'
         : 'VALID · BACK ≥ MIDDLE ≥ FRONT';
@@ -1101,94 +1165,14 @@ class _ArrangementValidity extends StatelessWidget {
   }
 }
 
-class _HumanHand extends StatelessWidget {
-  const _HumanHand({required this.controller, required this.selectedRow});
-
-  final PusoyController controller;
-  final PusoyRow selectedRow;
-
-  @override
-  Widget build(BuildContext context) {
-    final assigned = {
-      ...controller.back,
-      ...controller.middle,
-      ...controller.front,
-    }.toSet();
-    return Container(
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: TableTheme.ink.withValues(alpha: 0.82),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: TableTheme.cream.withValues(alpha: 0.16)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            controller.isArranging
-                ? 'YOUR HAND · ${controller.unplacedCount} UNPLACED'
-                : 'YOUR HAND · 13 CARDS',
-            style: TableTheme.label.copyWith(
-              color: TableTheme.brass,
-              fontSize: 9,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 2, bottom: 6),
-            child: Text(
-              controller.isArranging
-                  ? 'Tap a row, then tap a card. Drag cards to move them.'
-                  : 'Start arranging or use auto-arrange to group your cards.',
-              style: TableTheme.secondary.copyWith(fontSize: 8),
-            ),
-          ),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 3,
-            runSpacing: 4,
-            children: [
-              for (final card in controller.humanHand)
-                LongPressDraggable<Card>(
-                  data: card,
-                  dragAnchorStrategy: pointerDragAnchorStrategy,
-                  feedback: Material(
-                    color: Colors.transparent,
-                    child: CardFace(card: card, width: 38, selected: true),
-                  ),
-                  childWhenDragging: CardFace(
-                    card: card,
-                    width: 34,
-                    dimmed: true,
-                  ),
-                  child: GestureDetector(
-                    onTap: controller.isArranging
-                        ? () {
-                            if (assigned.contains(card)) {
-                              controller.unassign(card);
-                            } else {
-                              controller.assign(card, selectedRow);
-                            }
-                          }
-                        : null,
-                    child: CardFace(
-                      card: card,
-                      width: 34,
-                      dimmed: assigned.contains(card),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _PusoyActions extends StatelessWidget {
-  const _PusoyActions({required this.controller});
+  const _PusoyActions({
+    required this.controller,
+    required this.onResetSelection,
+  });
 
   final PusoyController controller;
+  final VoidCallback onResetSelection;
 
   @override
   Widget build(BuildContext context) {
@@ -1209,7 +1193,10 @@ class _PusoyActions extends StatelessWidget {
               Expanded(
                 child: GalsuuButton(
                   label: 'NEXT ROUND',
-                  onPressed: controller.nextRound,
+                  onPressed: () {
+                    onResetSelection();
+                    controller.nextRound();
+                  },
                 ),
               ),
             ],
@@ -1228,7 +1215,10 @@ class _PusoyActions extends StatelessWidget {
                     kind: GalsuuButtonKind.secondary,
                     onPressed: controller.submitting
                         ? null
-                        : controller.autoArrange,
+                        : () {
+                            onResetSelection();
+                            controller.autoArrange();
+                          },
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -1238,14 +1228,22 @@ class _PusoyActions extends StatelessWidget {
                     kind: GalsuuButtonKind.danger,
                     onPressed: controller.submitting
                         ? null
-                        : controller.clearArrangement,
+                        : () {
+                            onResetSelection();
+                            controller.clearArrangement();
+                          },
                   ),
                 ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: GalsuuButton(
                     label: 'CONFIRM',
-                    onPressed: controller.canSubmit ? controller.submit : null,
+                    onPressed: controller.canSubmit
+                        ? () {
+                            onResetSelection();
+                            controller.submit();
+                          }
+                        : null,
                   ),
                 ),
               ],
@@ -1256,14 +1254,20 @@ class _PusoyActions extends StatelessWidget {
                   child: GalsuuButton(
                     label: 'AUTO-ARRANGE',
                     kind: GalsuuButtonKind.secondary,
-                    onPressed: controller.autoArrange,
+                    onPressed: () {
+                      onResetSelection();
+                      controller.autoArrange();
+                    },
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: GalsuuButton(
                     label: 'START ARRANGING',
-                    onPressed: controller.startArranging,
+                    onPressed: () {
+                      onResetSelection();
+                      controller.startArranging();
+                    },
                   ),
                 ),
               ],

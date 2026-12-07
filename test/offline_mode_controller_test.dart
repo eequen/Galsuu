@@ -123,18 +123,22 @@ void main() {
       expect(controller.humanHand, hasLength(13));
       expect(controller.state.playerIds[1], 'you');
       if (controller.roundOver) return;
+      expect(controller.back, hasLength(5));
+      expect(controller.middle, hasLength(5));
+      expect(controller.front, hasLength(3));
+      expect(controller.unplacedCount, 0);
       controller.startArranging();
 
-      final hand = controller.humanHand;
-      for (final card in hand.take(5)) {
-        controller.assign(card, PusoyRow.back);
-      }
-      for (final card in hand.skip(5).take(5)) {
-        controller.assign(card, PusoyRow.middle);
-      }
-      for (final card in hand.skip(10)) {
-        controller.assign(card, PusoyRow.front);
-      }
+      final backCard = controller.back.first;
+      final frontCard = controller.front.first;
+      controller.swapCards(backCard, frontCard);
+      expect(controller.back, contains(frontCard));
+      expect(controller.front, contains(backCard));
+      expect({
+        ...controller.back,
+        ...controller.middle,
+        ...controller.front,
+      }, hasLength(13));
 
       expect(controller.canSubmit, isTrue);
       await controller.submit();
@@ -163,6 +167,40 @@ void main() {
     expect(controller.canSubmit, isTrue);
     expect(controller.humanFoul, isFalse);
     expect(controller.unplacedCount, 0);
+  });
+
+  test('Pusoy clear deals a new pre-filled arrangement', () {
+    final controller = PusoyController(
+      selectedSeat: 0,
+      ante: 2,
+      seed: 1,
+      arrangementTimeout: const Duration(minutes: 1),
+    )..start();
+    addTearDown(controller.dispose);
+    if (controller.roundOver) return;
+
+    final before = [
+      ...controller.front,
+      ...controller.middle,
+      ...controller.back,
+    ];
+    controller.startArranging();
+    controller.clearArrangement();
+    final after = [
+      ...controller.front,
+      ...controller.middle,
+      ...controller.back,
+    ];
+
+    expect(after, isNot(before));
+    expect(controller.front, hasLength(3));
+    expect(controller.middle, hasLength(5));
+    expect(controller.back, hasLength(5));
+    expect({
+      ...controller.front,
+      ...controller.middle,
+      ...controller.back,
+    }, hasLength(13));
   });
 
   test('Pusoy arrangement timeout auto-arranges and submits', () async {

@@ -206,6 +206,11 @@ void main() {
       );
       await tester.pump();
       expect(tester.takeException(), isNull, reason: 'Dealt hand at $size');
+      expect(find.text('FRONT'), findsOneWidget);
+      expect(find.text('MIDDLE'), findsOneWidget);
+      expect(find.text('BACK'), findsOneWidget);
+      expect(find.byType(CardFace), findsNWidgets(13));
+
       await tester.tap(find.text('START ARRANGING'));
       await tester.pump();
       expect(
@@ -213,15 +218,20 @@ void main() {
         isNull,
         reason: 'Started arrange at $size',
       );
-      expect(find.text('FRONT'), findsOneWidget);
-      expect(find.text('MIDDLE'), findsOneWidget);
-      expect(find.text('BACK'), findsOneWidget);
-      await tester.tap(find.text('FRONT'));
       await tester.ensureVisible(find.byType(CardFace).first);
       await tester.pumpAndSettle();
+      final firstCard = tester
+          .widget<CardFace>(find.byType(CardFace).first)
+          .card;
+      final lastCard = tester.widget<CardFace>(find.byType(CardFace).last).card;
       await tester.tap(find.byType(CardFace).first);
+      await tester.ensureVisible(find.byType(CardFace).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(CardFace).last);
       await tester.pump();
-      expect(find.text('1/3'), findsOneWidget);
+      expect(controller.front, contains(lastCard));
+      expect(controller.back, contains(firstCard));
+      expect(find.byType(CardFace), findsNWidgets(13));
       await tester.tap(find.text('AUTO-ARRANGE'));
       await tester.pump();
 

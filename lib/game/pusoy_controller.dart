@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:galsuu_core/core.dart';
@@ -28,6 +29,7 @@ class PusoyController extends ChangeNotifier {
   bool _started = false;
   bool _submitting = false;
   bool _arranging = false;
+  int _prefillShuffleCount = 0;
   Timer? _arrangementTimer;
   DateTime? _arrangementDeadline;
 
@@ -69,7 +71,9 @@ class PusoyController extends ChangeNotifier {
     );
     _state = _engine.newMatch(selectedSeat: selectedSeat);
     _started = true;
+    _prefillShuffleCount = 0;
     _clearArrangement();
+    _dealPreFilled();
     _startArrangementTimer();
     notifyListeners();
   }
@@ -98,30 +102,7 @@ class PusoyController extends ChangeNotifier {
 
   void clearArrangement() {
     if (roundOver || _submitting || !_arranging) return;
-    _back.clear();
-    _middle.clear();
-    _front.clear();
-    notifyListeners();
-  }
-
-  void assign(Card card, PusoyRow row) {
-    if (roundOver || _submitting || !_arranging || !_humanHandContains(card)) {
-      return;
-    }
-    _removeFromRows(card);
-    final target = switch (row) {
-      PusoyRow.back => _back,
-      PusoyRow.middle => _middle,
-      PusoyRow.front => _front,
-    };
-    final limit = row == PusoyRow.front ? 3 : 5;
-    if (target.length < limit) target.add(card);
-    notifyListeners();
-  }
-
-  void unassign(Card card) {
-    if (roundOver || _submitting || !_arranging) return;
-    _removeFromRows(card);
+    _dealPreFilled();
     notifyListeners();
   }
 
@@ -154,6 +135,7 @@ class PusoyController extends ChangeNotifier {
     if (!roundOver || matchOver) return;
     _state = _engine.nextRound(_state);
     _clearArrangement();
+    _dealPreFilled();
     _startArrangementTimer();
     notifyListeners();
   }
@@ -181,19 +163,52 @@ class PusoyController extends ChangeNotifier {
       .map((card) => card.suit.tiebreakOrder)
       .reduce((a, b) => a > b ? a : b);
 
-  bool _humanHandContains(Card card) => humanHand.contains(card);
-
-  void _removeFromRows(Card card) {
-    _back.remove(card);
-    _middle.remove(card);
-    _front.remove(card);
-  }
-
   void _clearArrangement() {
     _back.clear();
     _middle.clear();
     _front.clear();
     _arranging = false;
+  }
+
+  /// Deal the 13 cards straight into 3 / 5 / 5 rows in random order.
+  /// The player only swaps positions from here — nothing is left unplaced.
+  void _dealPreFilled() {
+    if (roundOver || humanHand.isEmpty) return;
+    final shuffleIndex = _prefillShuffleCount++;
+    final rng = seed == null
+        ? Random()
+        : Random(seed! + _state.roundNumber * 1000 + shuffleIndex);
+    final cards = List<Card>.of(humanHand)..shuffle(rng);
+    _back
+      ..clear()
+      ..addAll(cards.take(5));
+    _middle
+      ..clear()
+      ..addAll(cards.skip(5).take(5));
+    _front
+      ..clear()
+      ..addAll(cards.skip(10).take(3));
+  }
+
+  /// Swap two cards wherever they sit in the three rows.
+  void swapCards(Card first, Card second) {
+    if (roundOver ||
+        _submitting ||
+        !_arranging ||
+        first == second ||
+        !humanHand.contains(first) ||
+        !humanHand.contains(second)) {
+      return;
+    }
+    final rows = [_back, _middle, _front];
+    final firstRow = rows.indexWhere((row) => row.contains(first));
+    final secondRow = rows.indexWhere((row) => row.contains(second));
+    if (firstRow < 0 || secondRow < 0) return;
+    final firstIndex = rows[firstRow].indexOf(first);
+    final secondIndex = rows[secondRow].indexOf(second);
+    rows[firstRow][firstIndex] = second;
+    rows[secondRow][secondIndex] = first;
+    notifyListeners();
   }
 
   void _startArrangementTimer() {
