@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'ui/home_screen.dart';
 import 'ui/table_theme.dart';
+import 'ui/tables/table_audio.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -12,7 +13,9 @@ Future<void> main() async {
 
 /// Root widget: card-room theme + home screen (game picker and solo setup).
 class GalsuuApp extends StatelessWidget {
-  const GalsuuApp({super.key});
+  const GalsuuApp({super.key, this.tableAudio});
+
+  final TableAudio? tableAudio;
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +23,7 @@ class GalsuuApp extends StatelessWidget {
       title: 'Galsuu',
       debugShowCheckedModeBanner: false,
       theme: TableTheme.build(),
-      home: const HomeScreen(),
+      home: HomeScreen(tableAudio: tableAudio),
     );
   }
 }

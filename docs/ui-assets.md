@@ -12,6 +12,9 @@ Riffle shuffle, bridge, fan out, deal to each seat with slight random rotation, 
 ## Audio
 Shuffle, deal, flip, chip stack, all-in, win, lose, natural or special hand, button click, ambient room tone. Music and sound toggles and volume sliders. Preload and pool audio for zero latency. Haptics: light on deal, stronger on a big win.
 
+Tongits round entry and re-deals use a coded riffle/bridge shuffle followed by
+a deal animation, with locally bundled CC0 shuffle and deal recordings.
+
 ## Screens
 Splash, Google login, home (game picker), solo setup (players, ante, difficulty, seat for Pusoy), WiFi lobby (host or join), table, results, wallet and shop, leaderboard, settings.
 

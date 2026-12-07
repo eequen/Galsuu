@@ -11,6 +11,7 @@ import 'holdem_table_screen.dart';
 import 'pusoy_table_screen.dart';
 import 'table_screen.dart';
 import 'table_theme.dart';
+import 'tables/table_audio.dart';
 import 'tongits_table_screen.dart';
 
 class SoloSetupScreen extends StatefulWidget {
@@ -19,11 +20,13 @@ class SoloSetupScreen extends StatefulWidget {
     required this.mode,
     required this.wallet,
     required this.offlineNet,
+    this.tableAudio,
   });
 
   final GalsuuGameMode mode;
   final EconomyWallet wallet;
   final int offlineNet;
+  final TableAudio? tableAudio;
 
   @override
   State<SoloSetupScreen> createState() => _SoloSetupScreenState();
@@ -92,6 +95,7 @@ class _SoloSetupScreenState extends State<SoloSetupScreen> {
         screen = TongitsTableScreen(
           controller: controller,
           walletBalance: widget.wallet.balance,
+          audio: widget.tableAudio,
         );
       case GalsuuGameMode.pusoy:
         final controller = PusoyController(

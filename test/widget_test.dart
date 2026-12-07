@@ -122,7 +122,7 @@ void main() {
   testWidgets('Tongits opens a real solo table with the first discard step', (
     WidgetTester tester,
   ) async {
-    await tester.pumpWidget(const GalsuuApp());
+    await tester.pumpWidget(const GalsuuApp(tableAudio: SilentTableAudio()));
     await tester.ensureVisible(find.text('Tongits'));
     await tester.tap(find.text('Tongits'));
     await tester.pumpAndSettle();
@@ -132,6 +132,48 @@ void main() {
     expect(find.text('TONGITS · TABLE 3'), findsOneWidget);
     expect(find.textContaining('YOUR HAND · 13 CARDS'), findsOneWidget);
     expect(find.text('Select card(s) to see valid actions'), findsOneWidget);
+  });
+
+  testWidgets('Tongits riffle-shuffles, deals, then enables the table', (
+    WidgetTester tester,
+  ) async {
+    final controller = TongitsController(
+      ante: 2,
+      seed: 3,
+      botDelay: const Duration(days: 1),
+    )..start();
+    final audio = _RecordingTableAudio();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TongitsTableScreen(controller: controller, audio: audio),
+      ),
+    );
+    await tester.pump();
+
+    expect(
+      find.byKey(const ValueKey('riffle-shuffle-overlay')),
+      findsOneWidget,
+    );
+    expect(find.text('SHUFFLING DECK'), findsOneWidget);
+    expect(audio.shuffleCount, 1);
+    final initialCard = tester.getRect(
+      find.byKey(const ValueKey('shuffle-card-0')),
+    );
+
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(
+      tester.getRect(find.byKey(const ValueKey('shuffle-card-0'))),
+      isNot(initialCard),
+    );
+    await tester.pump(const Duration(milliseconds: 800));
+    await tester.pump();
+    expect(find.text('DEALING CARDS'), findsOneWidget);
+    expect(audio.dealCount, 1);
+
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byKey(const ValueKey('riffle-shuffle-overlay')), findsNothing);
+    expect(find.textContaining('YOUR HAND · 13 CARDS'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('Tongits arrange sorts and highlights suggested melds', (
@@ -157,8 +199,15 @@ void main() {
       expect(availableHand, isNotNull);
       final controller = availableHand!;
       await tester.pumpWidget(
-        MaterialApp(home: TongitsTableScreen(controller: controller)),
+        MaterialApp(
+          home: TongitsTableScreen(
+            controller: controller,
+            audio: const SilentTableAudio(),
+          ),
+        ),
       );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 2000));
       await tester.pump();
 
       expect(tester.takeException(), isNull, reason: 'Dealt hand at $size');
@@ -410,4 +459,25 @@ Future<TongitsController> _findHumanTongitsChallenge(
     controller.dispose();
   }
   throw StateError('No seeded Tongits hand reached a human challenge');
+}
+
+class _RecordingTableAudio implements TableAudio {
+  int shuffleCount = 0;
+  int dealCount = 0;
+
+  @override
+  Future<void> preload() async {}
+
+  @override
+  Future<void> playShuffle() async {
+    shuffleCount++;
+  }
+
+  @override
+  Future<void> playDeal() async {
+    dealCount++;
+  }
+
+  @override
+  Future<void> dispose() async {}
 }

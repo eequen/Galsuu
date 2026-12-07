@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart' hide Card;
 import 'package:galsuu_core/core.dart';
 
@@ -12,10 +14,12 @@ class TongitsTableScreen extends StatefulWidget {
     super.key,
     required this.controller,
     this.walletBalance = 1000,
+    this.audio,
   });
 
   final TongitsController controller;
   final int walletBalance;
+  final TableAudio? audio;
 
   @override
   State<TongitsTableScreen> createState() => _TongitsTableScreenState();
@@ -23,15 +27,67 @@ class TongitsTableScreen extends StatefulWidget {
 
 class _TongitsTableScreenState extends State<TongitsTableScreen> {
   final Set<Card> _selected = {};
+  late final TableAudio _audio;
+  late final Future<void> _audioReady;
+  late final bool _ownsAudio;
   List<Card>? _handOrder;
   List<Card>? _suggestionHand;
   List<List<Card>> _suggestions = const [];
   bool _showMeldSuggestions = false;
+  bool _audioAvailable = true;
+  bool _isShuffling = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _audio = widget.audio ?? FreesoundTableAudio();
+    _ownsAudio = widget.audio == null;
+    _audioReady = _prepareAudio();
+    unawaited(_playAudio(_audio.playShuffle));
+  }
 
   @override
   void dispose() {
+    if (_ownsAudio) unawaited(_disposeAudio());
     widget.controller.dispose();
     super.dispose();
+  }
+
+  Future<void> _prepareAudio() async {
+    try {
+      await _audio.preload();
+    } catch (error, stackTrace) {
+      _audioAvailable = false;
+      _reportAudioError(error, stackTrace);
+    }
+  }
+
+  Future<void> _playAudio(Future<void> Function() play) async {
+    await _audioReady;
+    if (!_audioAvailable) return;
+    try {
+      await play();
+    } catch (error, stackTrace) {
+      _reportAudioError(error, stackTrace);
+    }
+  }
+
+  Future<void> _disposeAudio() async {
+    try {
+      await _audio.dispose();
+    } catch (error, stackTrace) {
+      _reportAudioError(error, stackTrace);
+    }
+  }
+
+  void _reportAudioError(Object error, StackTrace stackTrace) {
+    FlutterError.reportError(
+      FlutterErrorDetails(
+        exception: error,
+        stack: stackTrace,
+        library: 'Tongits table audio',
+      ),
+    );
   }
 
   void _play(TongitsAction action) {
@@ -42,6 +98,18 @@ class _TongitsTableScreenState extends State<TongitsTableScreen> {
       _suggestionHand = null;
       _showMeldSuggestions = false;
     });
+  }
+
+  void _nextRound() {
+    setState(() {
+      _selected.clear();
+      _handOrder = null;
+      _suggestionHand = null;
+      _showMeldSuggestions = false;
+      _isShuffling = true;
+    });
+    unawaited(_playAudio(_audio.playShuffle));
+    widget.controller.nextRound();
   }
 
   List<List<Card>> _suggestionsFor(List<Card> hand) {
@@ -111,92 +179,89 @@ class _TongitsTableScreenState extends State<TongitsTableScreen> {
         body: SafeArea(
           child: Stack(
             children: [
-              Column(
-                children: [
-                  GameTableHeader(
-                    eyebrow: 'TONGITS · TABLE 3',
-                    title: title,
-                    subtitle: subtitle,
-                    walletBalance: widget.walletBalance,
-                    onLeave: () => Navigator.of(context).pop(),
-                  ),
-                  PhaseTracker(
-                    steps: const ['Deal', 'Draw', 'Meld', 'Call', 'Result'],
-                    activeIndex: phaseIndex,
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: state.isComplete
-                        ? WinnerBanner(
-                            title:
-                                '${state.result!.winnerId.toUpperCase()} WINS',
-                            subtitle:
-                                '${state.result!.type.name.toUpperCase()} · '
-                                '${TableTheme.formatMoney(state.result!.pointChanges['you'] ?? 0)} to you',
-                          )
-                        : TurnBanner(
-                            actor: state.actorId ?? 'the table',
-                            isYourTurn: state.actorId == 'you',
-                            subtitle:
-                                '${state.phase.name.toUpperCase()} · '
-                                '${state.stock.length} cards in stock',
-                          ),
-                  ),
-                  const SizedBox(height: 6),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _TongitsSeatRing(controller: widget.controller),
-                          const SizedBox(height: 12),
-                          _MeldArea(state: state),
-                          const SizedBox(height: 12),
-                          _YourHand(
-                            state: state,
-                            hand: displayHand,
-                            melds: suggestions,
-                            isArranged: isArrangedHand,
-                            selected: _selected,
-                            suggestedCards: suggestedCards,
-                            suggestionCount: suggestions.length,
-                            suggestionCardCount: suggestions.fold<int>(
-                              0,
-                              (count, meld) => count + meld.length,
+              AbsorbPointer(
+                absorbing: _isShuffling,
+                child: Column(
+                  children: [
+                    GameTableHeader(
+                      eyebrow: 'TONGITS · TABLE 3',
+                      title: title,
+                      subtitle: subtitle,
+                      walletBalance: widget.walletBalance,
+                      onLeave: () => Navigator.of(context).pop(),
+                    ),
+                    PhaseTracker(
+                      steps: const ['Deal', 'Draw', 'Meld', 'Call', 'Result'],
+                      activeIndex: phaseIndex,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      child: state.isComplete
+                          ? WinnerBanner(
+                              title:
+                                  '${state.result!.winnerId.toUpperCase()} WINS',
+                              subtitle:
+                                  '${state.result!.type.name.toUpperCase()} · '
+                                  '${TableTheme.formatMoney(state.result!.pointChanges['you'] ?? 0)} to you',
+                            )
+                          : TurnBanner(
+                              actor: state.actorId ?? 'the table',
+                              isYourTurn: state.actorId == 'you',
+                              subtitle:
+                                  '${state.phase.name.toUpperCase()} · '
+                                  '${state.stock.length} cards in stock',
                             ),
-                            onArrange: () => _arrangeHand(humanHand),
-                            onAutoMeld: () => setState(
-                              () =>
-                                  _showMeldSuggestions = !_showMeldSuggestions,
-                            ),
-                            onCardTap: (card) => setState(() {
-                              if (!_selected.add(card)) _selected.remove(card);
-                            }),
-                          ),
-                          if (state.isComplete) ...[
+                    ),
+                    const SizedBox(height: 6),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _TongitsSeatRing(controller: widget.controller),
                             const SizedBox(height: 12),
-                            _RoundResult(state: state),
+                            _MeldArea(state: state),
+                            const SizedBox(height: 12),
+                            _YourHand(
+                              state: state,
+                              hand: displayHand,
+                              melds: suggestions,
+                              isArranged: isArrangedHand,
+                              selected: _selected,
+                              suggestedCards: suggestedCards,
+                              suggestionCount: suggestions.length,
+                              suggestionCardCount: suggestions.fold<int>(
+                                0,
+                                (count, meld) => count + meld.length,
+                              ),
+                              onArrange: () => _arrangeHand(humanHand),
+                              onAutoMeld: () => setState(
+                                () => _showMeldSuggestions =
+                                    !_showMeldSuggestions,
+                              ),
+                              onCardTap: (card) => setState(() {
+                                if (!_selected.add(card)) {
+                                  _selected.remove(card);
+                                }
+                              }),
+                            ),
+                            if (state.isComplete) ...[
+                              const SizedBox(height: 12),
+                              _RoundResult(state: state),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
-                  ),
-                  _TongitsActions(
-                    controller: widget.controller,
-                    selected: _selected,
-                    onPlay: _play,
-                    onNextRound: () {
-                      setState(() {
-                        _selected.clear();
-                        _handOrder = null;
-                        _suggestionHand = null;
-                        _showMeldSuggestions = false;
-                      });
-                      widget.controller.nextRound();
-                    },
-                  ),
-                ],
+                    _TongitsActions(
+                      controller: widget.controller,
+                      selected: _selected,
+                      onPlay: _play,
+                      onNextRound: _nextRound,
+                    ),
+                  ],
+                ),
               ),
               if (widget.controller.humanChallenge)
                 Positioned.fill(
@@ -216,6 +281,15 @@ class _TongitsTableScreenState extends State<TongitsTableScreen> {
                       ),
                     ),
                   ),
+                ),
+              if (_isShuffling)
+                RiffleShuffleOverlay(
+                  onDeal: () => unawaited(_playAudio(_audio.playDeal)),
+                  onComplete: () {
+                    if (mounted) {
+                      setState(() => _isShuffling = false);
+                    }
+                  },
                 ),
             ],
           ),

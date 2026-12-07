@@ -6,9 +6,12 @@ import 'galsuu_components.dart';
 import 'galsuu_game_mode.dart';
 import 'solo_setup_screen.dart';
 import 'table_theme.dart';
+import 'tables/table_audio.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.tableAudio});
+
+  final TableAudio? tableAudio;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -132,6 +135,7 @@ class _HomeScreenState extends State<HomeScreen> {
           mode: mode,
           wallet: _wallet,
           offlineNet: _offlineNet,
+          tableAudio: widget.tableAudio,
         ),
       ),
     );
