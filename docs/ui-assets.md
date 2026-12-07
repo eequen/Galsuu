@@ -15,6 +15,10 @@ Shuffle, deal, flip, chip stack, all-in, win, lose, natural or special hand, but
 ## Screens
 Splash, Google login, home (game picker), solo setup (players, ante, difficulty, seat for Pusoy), WiFi lobby (host or join), table, results, wallet and shop, leaderboard, settings.
 
+See [`figma-ui-flow.md`](figma-ui-flow.md) for the reviewed prototype flow and
+implementation guardrails. Treat its artwork and sample economy/profile data as
+reference only, not production assets or confirmed values.
+
 ## Language
 English with Filipino terms where natural. Keep strings in a localization file so Tagalog can be added.
 
