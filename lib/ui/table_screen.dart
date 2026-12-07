@@ -8,6 +8,7 @@ import '../game/game_controller.dart';
 import 'card_face.dart';
 import 'galsuu_components.dart';
 import 'table_theme.dart';
+import 'tables/tables.dart';
 
 /// The playable table: felt in the middle, seats around, actions at the bottom.
 class TableScreen extends StatefulWidget {
@@ -84,7 +85,7 @@ class _TableScreenState extends State<TableScreen> {
   );
 }
 
-/// Felt: opponents, pot, result banner, action ticker.
+/// Felt: seat ring, pot, status banner and action ticker.
 class _FeltArea extends StatelessWidget {
   const _FeltArea({required this.controller});
 
@@ -93,165 +94,56 @@ class _FeltArea extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = controller.state;
-    final actors = state.roundOrder.isNotEmpty
-        ? state.roundOrder
-        : state.seatOrder;
-    final opponents = [
-      for (final seat in state.seatOrder)
-        if (seat != GameController.humanId) seat,
+    final revealed = controller.revealedSeats;
+    final seats = [
+      for (final id in state.seatOrder)
+        SeatInfo(
+          id: id,
+          name: id == GameController.humanId ? 'You' : id,
+          initials: id == GameController.humanId ? 'KT' : null,
+          stack: state.stacks[id] ?? 0,
+          active: state.bettingOpen && state.actorId == id,
+          folded:
+              state.folded.contains(id) || state.satOut.contains(id),
+          allIn: (state.stacks[id] ?? 0) == 0,
+          status: state.folded.contains(id) || state.satOut.contains(id)
+              ? 'Fold'
+              : null,
+          miniHand: revealed.contains(id)
+              ? _MiniHand(cards: state.hands[id] ?? const [])
+              : null,
+        ),
     ];
-    return Container(
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        color: TableTheme.felt,
-        border: Border.symmetric(
-          horizontal: BorderSide(color: TableTheme.wood, width: 6),
-        ),
-      ),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-        child: Column(
-          children: [
-            if (state.variant == GameVariant.threeCards)
-              _ThreeCardSeatRing(controller: controller)
-            else
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: [
-                  for (final seat in opponents)
-                    _SeatPanel(
-                      controller: controller,
-                      seatId: seat,
-                      isActor: state.actorId == seat,
-                      revealed: controller.revealedSeats.contains(seat),
-                      index: actors.indexOf(seat),
-                    ),
-                ],
-              ),
-            if (state.variant == GameVariant.fiveCards) ...[
-              const SizedBox(height: 16),
-              _PotDisplay(controller: controller),
-            ],
-            const SizedBox(height: 8),
-            _StatusBanner(controller: controller),
-            const SizedBox(height: 8),
-            _ActionTicker(controller: controller),
-          ],
-        ),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        children: [
+          SeatRing(
+            seats: seats,
+            center: _PotDisplay(controller: controller),
+            height: 248,
+          ),
+          const SizedBox(height: 8),
+          _StatusBanner(controller: controller),
+          const SizedBox(height: 8),
+          _ActionTicker(controller: controller),
+        ],
       ),
     );
   }
 }
 
-class _ThreeCardSeatRing extends StatelessWidget {
-  const _ThreeCardSeatRing({required this.controller});
+/// Tiny face-up hand shown above a revealed seat.
+class _MiniHand extends StatelessWidget {
+  const _MiniHand({required this.cards});
 
-  final GameController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final state = controller.state;
-    return SizedBox(
-      height: 224,
-      width: double.infinity,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final center = Offset(
-            constraints.maxWidth / 2,
-            constraints.maxHeight / 2,
-          );
-          final radius = math.min(
-            constraints.maxWidth * 0.43,
-            constraints.maxHeight * 0.43,
-          );
-          return Stack(
-            children: [
-              for (var index = 0; index < state.seatOrder.length; index++)
-                _RingSeat(
-                  seatId: state.seatOrder[index],
-                  active: state.actorId == state.seatOrder[index],
-                  folded:
-                      state.folded.contains(state.seatOrder[index]) ||
-                      state.satOut.contains(state.seatOrder[index]),
-                  center: Offset(
-                    center.dx +
-                        radius *
-                            math.cos(
-                              -math.pi / 2 +
-                                  2 * math.pi * index / state.seatOrder.length,
-                            ),
-                    center.dy +
-                        radius *
-                            math.sin(
-                              -math.pi / 2 +
-                                  2 * math.pi * index / state.seatOrder.length,
-                            ),
-                  ),
-                ),
-              Positioned(
-                left: center.dx - 48,
-                top: center.dy - 26,
-                child: _PotDisplay(controller: controller),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _RingSeat extends StatelessWidget {
-  const _RingSeat({
-    required this.seatId,
-    required this.active,
-    required this.folded,
-    required this.center,
-  });
-
-  final String seatId;
-  final bool active;
-  final bool folded;
-  final Offset center;
+  final List<Card> cards;
 
   @override
-  Widget build(BuildContext context) {
-    final initials = seatId == GameController.humanId
-        ? 'KT'
-        : seatId
-              .replaceAll(RegExp(r'[^A-Za-z]'), '')
-              .substring(0, 1)
-              .toUpperCase();
-    return Positioned(
-      left: center.dx - 15,
-      top: center.dy - 15,
-      child: Opacity(
-        opacity: folded ? 0.4 : 1,
-        child: Container(
-          width: 30,
-          height: 30,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: TableTheme.ink,
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: active ? TableTheme.brass : TableTheme.feltMuted,
-              width: active ? 2 : 1,
-            ),
-          ),
-          child: Text(
-            initials,
-            style: TableTheme.label.copyWith(
-              color: active ? TableTheme.brass : TableTheme.cream,
-              fontSize: 8,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [for (final card in cards) CardFace(card: card, width: 16)],
+  );
 }
 
 class _PotDisplay extends StatelessWidget {
@@ -438,146 +330,6 @@ class _ActionTicker extends StatelessWidget {
                 height: 1.5,
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-/// One opponent (or the human, via [_HumanRail]) panel.
-class _SeatPanel extends StatelessWidget {
-  const _SeatPanel({
-    required this.controller,
-    required this.seatId,
-    required this.isActor,
-    required this.revealed,
-    required this.index,
-  });
-
-  final GameController controller;
-  final String seatId;
-  final bool isActor;
-  final bool revealed;
-  final int index; // position in acting order; -1 when not seated this round
-
-  @override
-  Widget build(BuildContext context) {
-    final state = controller.state;
-    final bet = state.bets[seatId] ?? 0;
-    final folded = state.folded.contains(seatId);
-    final satOut = state.satOut.contains(seatId);
-    final allIn = state.allIn.contains(seatId);
-    final winner = !state.bettingOpen && state.lastWinner == seatId;
-    final cards = state.hands[seatId] ?? const <Card>[];
-    final isHuman = seatId == GameController.humanId;
-
-    final badges = <String>[
-      if (satOut) 'sat out',
-      if (folded) 'folded',
-      if (allIn) 'all-in',
-      if (winner) 'winner',
-      if (bet > 0 && !folded && !satOut) 'bet $bet',
-    ];
-
-    return Container(
-      width: 168,
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: TableTheme.feltDark,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isActor
-              ? TableTheme.turnGold
-              : winner
-              ? TableTheme.turnGold
-              : const Color(0x33FFFFFF),
-          width: isActor || winner ? 2.5 : 1,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  seatId,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: TableTheme.chipInk,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
-              if (index >= 0)
-                Text(
-                  '#${index + 1}',
-                  style: const TextStyle(
-                    color: Color(0x99FFFFFF),
-                    fontSize: 11,
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'stack ${state.stacks[seatId] ?? 0}',
-            style: const TextStyle(color: TableTheme.turnGold, fontSize: 13),
-          ),
-          const SizedBox(height: 6),
-          if (cards.isEmpty)
-            Text(
-              satOut ? '—' : 'waiting…',
-              style: const TextStyle(color: Color(0x99FFFFFF), fontSize: 12),
-            )
-          else
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final card in cards)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 3),
-                      child: revealed || isHuman
-                          ? CardFace(card: card, width: 30)
-                          : const CardBack(width: 30),
-                    ),
-                ],
-              ),
-            ),
-          if (badges.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 4,
-              runSpacing: 2,
-              children: [
-                for (final b in badges)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: b == 'winner' || b == 'all-in'
-                          ? TableTheme.turnGold
-                          : const Color(0x66FFFFFF),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      b,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: b == 'winner' || b == 'all-in'
-                            ? TableTheme.ink
-                            : TableTheme.chipInk,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ],
         ],
       ),
     );

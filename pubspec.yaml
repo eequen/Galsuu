@@ -67,6 +67,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/cards/
+    - assets/textures/
   fonts:
     - family: Bree Serif
       fonts:
