@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:galsuu_core/core.dart';
 
-import '../game/game_controller.dart';
 import '../economy/economy_service.dart';
-import 'table_screen.dart';
+import 'galsuu_components.dart';
+import 'galsuu_game_mode.dart';
+import 'solo_setup_screen.dart';
 import 'table_theme.dart';
 
-/// Game picker and solo setup: variant, players, ante, starting stack.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -15,34 +15,90 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  GameVariant _variant = GameVariant.fiveCards;
-  int _players = 4;
-  int _ante = 2;
-  int _stack = 500;
-  int _botDelayMs = 450;
   final _economy = FirebaseEconomyService();
-  int _balance = const EconomyConfig().startingBalance;
-  String _accountLabel = 'Offline';
+  EconomyWallet _wallet = const EconomyWallet(balance: 1000);
+  PlayerAccountProfile? _account;
+  int _offlineNet = 0;
+  bool _loading = true;
   bool _signingIn = false;
 
   @override
   void initState() {
     super.initState();
-    _restoreAccount();
+    _loadWallet();
   }
 
-  Future<void> _restoreAccount() async {
-    final local = await _economy.local.load();
-    if (!mounted) return;
-    setState(() => _balance = local.balance);
+  Future<void> _loadWallet() async {
+    final wallet = await _economy.local.load();
     final account = await _economy.restoreSession();
+    final offlineNet = await _economy.local.loadOfflineNet(DateTime.now());
     if (!mounted) return;
-    if (account != null) {
-      setState(() {
-        _balance = account.wallet.balance;
-        _accountLabel = account.displayName;
-      });
+    setState(() {
+      _account = account;
+      _wallet = account?.wallet ?? wallet;
+      _offlineNet = offlineNet;
+      _loading = false;
+    });
+  }
+
+  Future<void> _claimBonus() async {
+    if (_account != null) {
+      try {
+        final claim = await _economy.claimDailyBonus();
+        if (!mounted) return;
+        final wallet = _wallet.copyWith(
+          balance: claim.balance,
+          lastBonusAt: DateTime.now(),
+        );
+        final account = _account!;
+        setState(() {
+          _wallet = wallet;
+          _account = PlayerAccountProfile(
+            uid: account.uid,
+            displayName: account.displayName,
+            avatarUrl: account.avatarUrl,
+            wallet: wallet,
+          );
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              claim.credited == 0
+                  ? 'Today’s bonus is already claimed.'
+                  : '${TableTheme.formatMoney(claim.credited)} added to your account wallet.',
+            ),
+          ),
+        );
+      } catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not claim bonus: $error')),
+        );
+      }
+      return;
     }
+
+    final claimed = EconomyDailyBonus.claim(
+      wallet: _wallet,
+      config: _economy.config,
+      now: DateTime.now(),
+    );
+    if (claimed.credited == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Today’s bonus is already claimed.')),
+      );
+      return;
+    }
+    await _economy.local.save(claimed.wallet);
+    if (!mounted) return;
+    setState(() => _wallet = claimed.wallet);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '${TableTheme.formatMoney(claimed.credited)} added to your offline wallet.',
+        ),
+      ),
+    );
   }
 
   Future<void> _signIn() async {
@@ -51,219 +107,304 @@ class _HomeScreenState extends State<HomeScreen> {
       final account = await _economy.signInWithGoogle();
       if (!mounted) return;
       if (account == null) {
-        setState(() => _accountLabel = 'Firebase setup required');
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Firebase sign-in is not configured.')),
+        );
       } else {
         setState(() {
-          _balance = account.wallet.balance;
-          _accountLabel = account.displayName;
+          _account = account;
+          _wallet = account.wallet;
         });
       }
     } catch (error) {
       if (!mounted) return;
-      setState(() => _accountLabel = 'Sign-in unavailable');
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Sign-in failed: $error')));
     } finally {
       if (mounted) setState(() => _signingIn = false);
     }
   }
 
-  int get _maxPlayers => _variant == GameVariant.fiveCards ? 10 : 17;
-
-  void _play() {
-    final controller = GameController(
-      variant: _variant,
-      playerCount: _players,
-      ante: _ante,
-      initialStack: _stack,
-      botDelay: Duration(milliseconds: _botDelayMs),
-    );
-    controller.start();
+  void _openSetup(GalsuuGameMode mode) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => TableScreen(controller: controller),
+        builder: (_) => SoloSetupScreen(
+          mode: mode,
+          wallet: _wallet,
+          offlineNet: _offlineNet,
+        ),
       ),
+    );
+  }
+
+  void _openUnavailable(String title) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => _UnavailableScreen(title: title)),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Galsuu')),
+      backgroundColor: TableTheme.feltDark,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Text(
-                    'GALSUU',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 44,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 6,
-                      color: TableTheme.chipInk,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    '5 Cards & 3 Cards · offline vs bots',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: TableTheme.chipInk),
-                  ),
-                  const SizedBox(height: 32),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    decoration: BoxDecoration(
-                      color: TableTheme.feltDark,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: TableTheme.turnGold, width: 1),
-                    ),
-                    child: Row(
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'P$_balance',
-                                style: const TextStyle(
-                                  color: TableTheme.turnGold,
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.bold,
-                                ),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'MAGANDANG GABI',
+                                    style: TableTheme.label.copyWith(
+                                      color: TableTheme.brass,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Ready to play?',
+                                    style: TableTheme.display.copyWith(
+                                      fontSize: 30,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              Text(
-                                _accountLabel,
-                                style: const TextStyle(
-                                  color: TableTheme.chipInk,
-                                  fontSize: 12,
+                            ),
+                            if (_loading)
+                              const SizedBox(
+                                width: 88,
+                                height: 40,
+                                child: Center(
+                                  child: SizedBox(
+                                    width: 18,
+                                    height: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ],
+                              )
+                            else
+                              MoneyPill(balance: _wallet.balance),
+                          ],
+                        ),
+                        const SizedBox(height: 18),
+                        _DailyBonusCard(wallet: _wallet, onClaim: _claimBonus),
+                        const SizedBox(height: 24),
+                        Text(
+                          'CHOOSE YOUR GAME',
+                          style: TableTheme.label.copyWith(
+                            color: TableTheme.brass,
                           ),
                         ),
-                        OutlinedButton(
+                        const SizedBox(height: 10),
+                        _GameGrid(onSelect: _openSetup),
+                        const SizedBox(height: 18),
+                        _OfflineEarnings(net: _offlineNet),
+                        const SizedBox(height: 20),
+                        Text(
+                          'Offline play is ready. Sign in to save your account across devices.',
+                          textAlign: TextAlign.center,
+                          style: TableTheme.secondary.copyWith(fontSize: 12),
+                        ),
+                        const SizedBox(height: 8),
+                        GalsuuButton(
+                          label: _signingIn
+                              ? 'CONNECTING…'
+                              : 'CONTINUE WITH GOOGLE',
+                          icon: Icons.login,
+                          kind: GalsuuButtonKind.secondary,
                           onPressed: _signingIn ? null : _signIn,
-                          child: Text(_signingIn ? 'Signing in…' : 'Google'),
+                          expand: true,
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      for (final v in GameVariant.values)
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            child: _ChoiceChipTile(
-                              label: v.toString(),
-                              selected: _variant == v,
-                              onTap: () => setState(() {
-                                _variant = v;
-                                if (_players > _maxPlayers) {
-                                  _players = _maxPlayers;
-                                }
-                              }),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  _StepperRow(
-                    label: 'Players',
-                    value: '$_players',
-                    min: 2,
-                    max: _maxPlayers,
-                    onChanged: (v) => setState(() => _players = v),
-                  ),
-                  _ChoiceRow(
-                    label: 'Ante',
-                    options: const [1, 2, 5, 10],
-                    value: _ante,
-                    selectedLabel: (v) => '$v',
-                    onSelected: (v) => setState(() => _ante = v),
-                  ),
-                  _ChoiceRow(
-                    label: 'Starting stack',
-                    options: const [200, 500, 1000],
-                    value: _stack,
-                    selectedLabel: (v) => '$v',
-                    onSelected: (v) => setState(() => _stack = v),
-                  ),
-                  _StepperRow(
-                    label: 'Bot delay (ms)',
-                    value: '$_botDelayMs',
-                    min: 0,
-                    max: 2000,
-                    onChanged: (v) => setState(() => _botDelayMs = v),
-                  ),
-                  const SizedBox(height: 32),
-                  FilledButton(
-                    onPressed: _play,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: TableTheme.felt,
-                      minimumSize: const Size.fromHeight(56),
-                      textStyle: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    child: const Text('PLAY'),
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
+            _BottomNavigation(
+              onOpen: _openUnavailable,
+              onSignIn: _signIn,
+              signingIn: _signingIn,
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _ChoiceChipTile extends StatelessWidget {
-  const _ChoiceChipTile({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
+class _DailyBonusCard extends StatelessWidget {
+  const _DailyBonusCard({required this.wallet, required this.onClaim});
 
-  final String label;
-  final bool selected;
+  final EconomyWallet wallet;
+  final VoidCallback onClaim;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final alreadyClaimed =
+        wallet.lastBonusAt != null &&
+        wallet.lastBonusAt!.year == now.year &&
+        wallet.lastBonusAt!.month == now.month &&
+        wallet.lastBonusAt!.day == now.day;
+    final nextStreak = alreadyClaimed ? wallet.streakDay : wallet.streakDay + 1;
+    final reward = EconomyConfig().dailyBonusForStreak(
+      nextStreak < 1 ? 1 : nextStreak,
+    );
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: TableTheme.wood,
+        border: Border.all(color: TableTheme.cardBrass),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.card_giftcard,
+            color: TableTheme.cardBrass,
+            size: 26,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'DAILY BONUS  ·  DAY ${nextStreak < 1 ? 1 : nextStreak}',
+                  style: TableTheme.label.copyWith(
+                    color: TableTheme.cardBrass,
+                    fontSize: 9,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  alreadyClaimed
+                      ? 'Come back tomorrow'
+                      : 'Claim your ${TableTheme.formatMoney(reward)} reward',
+                  style: TableTheme.body.copyWith(fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          GalsuuButton(
+            label: alreadyClaimed ? 'CLAIMED' : 'CLAIM',
+            onPressed: alreadyClaimed ? null : onClaim,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GameGrid extends StatelessWidget {
+  const _GameGrid({required this.onSelect});
+
+  final ValueChanged<GalsuuGameMode> onSelect;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final width = (constraints.maxWidth - 10) / 2;
+      final modes = GalsuuGameMode.values;
+      return Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          for (final mode in modes)
+            SizedBox(
+              width: mode == GalsuuGameMode.pusoy
+                  ? constraints.maxWidth
+                  : width,
+              child: _GameCard(mode: mode, onTap: () => onSelect(mode)),
+            ),
+        ],
+      );
+    },
+  );
+}
+
+class _GameCard extends StatelessWidget {
+  const _GameCard({required this.mode, required this.onTap});
+
+  final GalsuuGameMode mode;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final accent = switch (mode) {
+      GalsuuGameMode.fiveCards || GalsuuGameMode.tongits => TableTheme.brass,
+      _ => TableTheme.oxblood,
+    };
     return Material(
-      color: selected ? TableTheme.felt : TableTheme.woodLight,
+      color: TableTheme.felt,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
         onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
         child: Container(
-          height: 56,
-          alignment: Alignment.center,
+          constraints: const BoxConstraints(minHeight: 88),
+          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
           decoration: BoxDecoration(
+            border: Border.all(color: TableTheme.feltMuted),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: selected ? TableTheme.turnGold : Colors.transparent,
-              width: 2,
-            ),
           ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-              color: TableTheme.chipInk,
-            ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 3,
+                height: 50,
+                margin: const EdgeInsets.only(right: 10),
+                decoration: BoxDecoration(
+                  color: accent,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      mode.label,
+                      style: TableTheme.display.copyWith(fontSize: 17),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      mode.description.toUpperCase(),
+                      style: TableTheme.label.copyWith(
+                        color: TableTheme.secondaryText,
+                        fontSize: 8,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Icon(mode.icon, size: 20, color: TableTheme.cream),
+                  const SizedBox(height: 12),
+                  ActionTag(label: 'SOLO', tone: GalsuuButtonKind.primary),
+                ],
+              ),
+            ],
           ),
         ),
       ),
@@ -271,56 +412,44 @@ class _ChoiceChipTile extends StatelessWidget {
   }
 }
 
-class _StepperRow extends StatelessWidget {
-  const _StepperRow({
-    required this.label,
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.onChanged,
-  });
+class _OfflineEarnings extends StatelessWidget {
+  const _OfflineEarnings({required this.net});
 
-  final String label;
-  final String value;
-  final int min;
-  final int max;
-  final ValueChanged<int> onChanged;
+  final int net;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
+    final cap = EconomyConfig().offlineWinningsCap;
+    final progress = (net.clamp(0, cap) / cap).toDouble();
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: TableTheme.wood,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Text(
-              label,
-              style: const TextStyle(fontSize: 16, color: TableTheme.chipInk),
-            ),
-          ),
-          _RoundButton(
-            icon: Icons.remove,
-            onTap: min < max && int.parse(value) > min
-                ? () => onChanged(int.parse(value) - 1)
-                : null,
-          ),
-          SizedBox(
-            width: 56,
-            child: Text(
-              value,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: TableTheme.chipInk,
+          Text('OFFLINE EARNINGS TODAY', style: TableTheme.label),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${TableTheme.formatMoney(net)} / ${TableTheme.formatMoney(cap)}',
+                  style: TableTheme.money.copyWith(fontSize: 12),
+                ),
               ),
-            ),
-          ),
-          _RoundButton(
-            icon: Icons.add,
-            onTap: int.parse(value) < max
-                ? () => onChanged(int.parse(value) + 1)
-                : null,
+              SizedBox(
+                width: 88,
+                child: LinearProgressIndicator(
+                  value: progress,
+                  backgroundColor: TableTheme.ink,
+                  color: TableTheme.brass,
+                  minHeight: 5,
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -328,65 +457,127 @@ class _StepperRow extends StatelessWidget {
   }
 }
 
-class _ChoiceRow extends StatelessWidget {
-  const _ChoiceRow({
-    required this.label,
-    required this.options,
-    required this.value,
-    required this.selectedLabel,
-    required this.onSelected,
+class _BottomNavigation extends StatelessWidget {
+  const _BottomNavigation({
+    required this.onOpen,
+    required this.onSignIn,
+    required this.signingIn,
   });
 
-  final String label;
-  final List<int> options;
-  final int value;
-  final String Function(int) selectedLabel;
-  final ValueChanged<int> onSelected;
+  final ValueChanged<String> onOpen;
+  final VoidCallback onSignIn;
+  final bool signingIn;
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+  Widget build(BuildContext context) => Container(
+    decoration: const BoxDecoration(
+      color: TableTheme.ink,
+      border: Border(top: BorderSide(color: TableTheme.wood, width: 1)),
+    ),
+    child: SafeArea(
+      top: false,
       child: Row(
         children: [
-          Expanded(
-            child: Text(
-              label,
-              style: const TextStyle(fontSize: 16, color: TableTheme.chipInk),
-            ),
+          _NavItem(
+            icon: Icons.grid_view,
+            label: 'HOME',
+            selected: true,
+            onTap: () {},
           ),
-          for (final o in options)
-            Padding(
-              padding: const EdgeInsets.only(left: 8),
-              child: _ChoiceChipTile(
-                label: selectedLabel(o),
-                selected: value == o,
-                onTap: () => onSelected(o),
-              ),
-            ),
+          _NavItem(
+            icon: Icons.leaderboard,
+            label: 'LEADERBOARD',
+            onTap: () => onOpen('Leaderboard'),
+          ),
+          _NavItem(
+            icon: Icons.storefront,
+            label: 'SHOP',
+            onTap: () => onOpen('Shop'),
+          ),
+          _NavItem(
+            icon: Icons.person_outline,
+            label: signingIn ? '…' : 'PROFILE',
+            onTap: onSignIn,
+          ),
         ],
       ),
-    );
-  }
+    ),
+  );
 }
 
-class _RoundButton extends StatelessWidget {
-  const _RoundButton({required this.icon, required this.onTap});
+class _NavItem extends StatelessWidget {
+  const _NavItem({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.selected = false,
+  });
 
   final IconData icon;
-  final VoidCallback? onTap;
+  final String label;
+  final VoidCallback onTap;
+  final bool selected;
 
   @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 44,
-      height: 44,
-      child: IconButton(
-        onPressed: onTap,
-        icon: Icon(icon),
-        color: TableTheme.chipInk,
-        disabledColor: const Color(0x66FFFFFF),
+  Widget build(BuildContext context) => Expanded(
+    child: InkWell(
+      onTap: onTap,
+      child: SizedBox(
+        height: 62,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 18,
+              color: selected ? TableTheme.brass : TableTheme.secondaryText,
+            ),
+            const SizedBox(height: 3),
+            Text(
+              label,
+              style: TableTheme.label.copyWith(
+                color: selected ? TableTheme.brass : TableTheme.secondaryText,
+                fontSize: 8,
+              ),
+            ),
+          ],
+        ),
       ),
-    );
-  }
+    ),
+  );
+}
+
+class _UnavailableScreen extends StatelessWidget {
+  const _UnavailableScreen({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: TableTheme.feltDark,
+    appBar: AppBar(title: Text(title)),
+    body: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.lock_outline, size: 36, color: TableTheme.brass),
+            const SizedBox(height: 12),
+            Text(
+              '$title is not available yet.',
+              style: TableTheme.display.copyWith(fontSize: 24),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'No sample rankings, shop items, or profile data are shown.',
+              style: TableTheme.secondary,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

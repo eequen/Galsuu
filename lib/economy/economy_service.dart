@@ -76,6 +76,20 @@ class FirebaseEconomyService implements EconomyRepository {
   final LocalEconomyLedgerStore local = LocalEconomyLedgerStore();
   bool _initialized = false;
 
+  Future<({int balance, int credited})> claimDailyBonus() async {
+    if (!await initialize()) {
+      throw StateError('Firebase is not configured');
+    }
+    final result = await FirebaseFunctions.instance
+        .httpsCallable('claimDailyBonus')
+        .call();
+    final data = result.data;
+    if (data is! Map || data['balance'] is! int || data['credited'] is! int) {
+      throw const FormatException('Invalid daily bonus response');
+    }
+    return (balance: data['balance'] as int, credited: data['credited'] as int);
+  }
+
   Future<bool> initialize() async {
     if (_initialized) return true;
     try {
