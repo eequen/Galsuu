@@ -67,6 +67,18 @@ flutter:
   uses-material-design: true
   assets:
     - assets/cards/
+  fonts:
+    - family: Bree Serif
+      fonts:
+        - asset: assets/fonts/BreeSerif-Regular.ttf
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Variable.ttf
+          weight: 400
+    - family: Roboto Mono
+      fonts:
+        - asset: assets/fonts/RobotoMono-Variable.ttf
+          weight: 400
 
   # To add assets to your application, add an assets section, like this:
   # assets:
