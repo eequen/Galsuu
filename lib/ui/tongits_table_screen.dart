@@ -168,36 +168,60 @@ class _TongitsSeatRing extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = controller.state;
     final dealerId = state.playerIds[state.dealerIndex];
-    final seats = [
-      for (final id in state.playerIds)
-        SeatInfo(
-          id: id,
-          name: id == 'you' ? 'You' : id.toUpperCase(),
-          initials: id == 'you' ? 'KT' : null,
-          stack: null,
-          active: !state.isComplete && state.actorId == id,
-          dealer: id == dealerId,
-          status: id == 'you'
-              ? null
-              : '${state.hands[id]?.length ?? 0} cards · '
-                  '${state.melds.where((meld) => meld.ownerId == id).length} melds',
-          miniHand: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const CardBack(width: 20),
-              const SizedBox(width: 2),
-              Text(
-                '${state.hands[id]?.length ?? 0}',
-                style: TableTheme.label.copyWith(fontSize: 9),
-              ),
-            ],
-          ),
-        ),
-    ];
-    return SeatRing(
-      seats: seats,
-      center: _DiscardArea(state: state),
-      height: 230,
+    final revealOrder = state.isComplete
+        ? [for (final id in state.playerIds) id]
+        : const <String>[];
+    return ShowdownReveal(
+      seats: revealOrder,
+      step: const Duration(milliseconds: 700),
+      builder: (shown, highlighted) {
+        final seats = [
+          for (final id in state.playerIds)
+            SeatInfo(
+              id: id,
+              name: id == 'you' ? 'You' : id.toUpperCase(),
+              initials: id == 'you' ? 'KT' : null,
+              stack: null,
+              active: !state.isComplete && state.actorId == id,
+              dealer: id == dealerId,
+              highlighted: highlighted == id,
+              handLabel: shown.contains(id)
+                  ? id == state.result?.winnerId
+                      ? 'TONGITS WINNER'
+                      : '${state.result?.deadwood[id] ?? 0} PTS'
+                  : null,
+              status: id == 'you'
+                  ? null
+                  : '${state.hands[id]?.length ?? 0} cards · '
+                      '${state.melds.where((meld) => meld.ownerId == id).length} melds',
+              miniHand: shown.contains(id)
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final card in (state.hands[id] ?? const <Card>[])
+                            .take(5))
+                          CardFace(card: card, width: 14),
+                      ],
+                    )
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const CardBack(width: 20),
+                        const SizedBox(width: 2),
+                        Text(
+                          '${state.hands[id]?.length ?? 0}',
+                          style: TableTheme.label.copyWith(fontSize: 9),
+                        ),
+                      ],
+                    ),
+            ),
+        ];
+        return SeatRing(
+          seats: seats,
+          center: _DiscardArea(state: state),
+          height: 230,
+        );
+      },
     );
   }
 }

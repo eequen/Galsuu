@@ -65,38 +65,52 @@ class _PusoyTableScreenState extends State<PusoyTableScreen> {
                       ),
               ),
               Expanded(
-                child: SeatRing(
-                  height: null,
-                  compact: true,
-                  seats: [
-                    for (final id in state.playerIds)
-                      SeatInfo(
-                        id: id,
-                        name: id == 'you' ? 'You' : id.toUpperCase(),
-                        initials: id == 'you' ? 'KT' : null,
-                        dealer: id == state.playerIds[state.selectedSeat],
-                        active: !state.roundComplete && id == 'you',
-                        status: state.arrangements.containsKey(id)
-                            ? 'Ready'
-                            : state.naturals[id] != null
-                            ? 'Natural'
-                            : 'Arranging',
-                      ),
-                  ],
-                  center: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 12,
-                    ),
-                    child: state.roundComplete
-                        ? _ShowdownTable(controller: widget.controller)
-                        : _ArrangementTable(
-                            controller: widget.controller,
-                            selectedRow: _selectedRow,
-                            onSelectRow: (row) =>
-                                setState(() => _selectedRow = row),
+                child: ShowdownReveal(
+                  seats: state.roundComplete
+                      ? [for (final id in state.playerIds) id]
+                      : const <String>[],
+                  step: const Duration(milliseconds: 700),
+                  builder: (shown, highlighted) {
+                    return SeatRing(
+                      height: null,
+                      compact: true,
+                      seats: [
+                        for (final id in state.playerIds)
+                          SeatInfo(
+                            id: id,
+                            name: id == 'you' ? 'You' : id.toUpperCase(),
+                            initials: id == 'you' ? 'KT' : null,
+                            dealer: id == state.playerIds[state.selectedSeat],
+                            active: !state.roundComplete && id == 'you',
+                            highlighted: highlighted == id,
+                            handLabel: shown.contains(id)
+                                ? (state.arrangements[id]?.backResult.rank.name
+                                            .toUpperCase() ??
+                                        'NATURAL')
+                                : null,
+                            status: state.arrangements.containsKey(id)
+                                ? 'Ready'
+                                : state.naturals[id] != null
+                                ? 'Natural'
+                                : 'Arranging',
                           ),
-                  ),
+                      ],
+                      center: SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 12,
+                        ),
+                        child: state.roundComplete
+                            ? _ShowdownTable(controller: widget.controller)
+                            : _ArrangementTable(
+                                controller: widget.controller,
+                                selectedRow: _selectedRow,
+                                onSelectRow: (row) =>
+                                    setState(() => _selectedRow = row),
+                              ),
+                      ),
+                    );
+                  },
                 ),
               ),
               _PusoyActions(controller: widget.controller),

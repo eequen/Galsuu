@@ -94,34 +94,49 @@ class _FeltArea extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = controller.state;
-    final revealed = controller.revealedSeats;
-    final seats = [
+    final revealedSet = controller.revealedSeats;
+    final revealOrder = [
       for (final id in state.seatOrder)
-        SeatInfo(
-          id: id,
-          name: id == GameController.humanId ? 'You' : id,
-          initials: id == GameController.humanId ? 'KT' : null,
-          stack: state.stacks[id] ?? 0,
-          active: state.bettingOpen && state.actorId == id,
-          folded:
-              state.folded.contains(id) || state.satOut.contains(id),
-          allIn: (state.stacks[id] ?? 0) == 0,
-          status: state.folded.contains(id) || state.satOut.contains(id)
-              ? 'Fold'
-              : null,
-          miniHand: revealed.contains(id)
-              ? _MiniHand(cards: state.hands[id] ?? const [])
-              : null,
-        ),
+        if (revealedSet.contains(id)) id,
     ];
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Column(
         children: [
-          SeatRing(
-            seats: seats,
-            center: _PotDisplay(controller: controller),
-            height: 248,
+          ShowdownReveal(
+            seats: revealOrder,
+            step: const Duration(milliseconds: 700),
+            builder: (shown, highlighted) {
+              final seats = [
+                for (final id in state.seatOrder)
+                  SeatInfo(
+                    id: id,
+                    name: id == GameController.humanId ? 'You' : id,
+                    initials: id == GameController.humanId ? 'KT' : null,
+                    stack: state.stacks[id] ?? 0,
+                    active: state.bettingOpen && state.actorId == id,
+                    folded: state.folded.contains(id) ||
+                        state.satOut.contains(id),
+                    allIn: (state.stacks[id] ?? 0) == 0,
+                    status: state.folded.contains(id) ||
+                            state.satOut.contains(id)
+                        ? 'Fold'
+                        : null,
+                    highlighted: highlighted == id,
+                    handLabel: shown.contains(id)
+                        ? controller.handRankName(id)?.toUpperCase() ?? 'HAND'
+                        : null,
+                    miniHand: shown.contains(id)
+                        ? _MiniHand(cards: state.hands[id] ?? const [])
+                        : null,
+                  ),
+              ];
+              return SeatRing(
+                seats: seats,
+                center: _PotDisplay(controller: controller),
+                height: 248,
+              );
+            },
           ),
           const SizedBox(height: 8),
           _StatusBanner(controller: controller),

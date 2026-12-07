@@ -45,6 +45,29 @@ void main() {
     }
   });
 
+  testWidgets('showdown reveals hands one at a time', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ShowdownReveal(
+            seats: const ['bot1', 'bot2'],
+            step: const Duration(milliseconds: 100),
+            builder: (shown, highlighted) =>
+                Text('${shown.length}:$highlighted'),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('1:bot1'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('2:bot2'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('2:null'), findsOneWidget);
+  });
+
   testWidgets('turn and winner banners name the seat and the result', (
     WidgetTester tester,
   ) async {

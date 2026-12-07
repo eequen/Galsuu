@@ -18,6 +18,8 @@ class SeatInfo {
     this.allIn = false,
     this.status,
     this.actionTag,
+    this.handLabel,
+    this.highlighted = false,
     this.miniHand,
   });
 
@@ -31,6 +33,8 @@ class SeatInfo {
   final bool allIn;
   final String? status;
   final String? actionTag;
+  final String? handLabel;
+  final bool highlighted;
   final Widget? miniHand;
 }
 
@@ -109,6 +113,8 @@ class SeatRing extends StatelessWidget {
         allIn: seat.allIn,
         status: seat.status,
         actionTag: seat.actionTag,
+        handLabel: seat.handLabel,
+        highlighted: seat.highlighted,
         miniHand: seat.miniHand,
         size: size,
         compact: compact,

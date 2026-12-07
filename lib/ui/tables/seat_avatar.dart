@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../galsuu_components.dart';
 import '../table_theme.dart';
+import 'showdown.dart';
 
 /// One seat at the table: initials avatar, stack, status, chips and dealer
 /// button. Used inside [SeatRing] and as a standalone opponent panel.
@@ -17,6 +18,8 @@ class SeatAvatar extends StatelessWidget {
     this.allIn = false,
     this.status,
     this.actionTag,
+    this.handLabel,
+    this.highlighted = false,
     this.miniHand,
     this.size = 44,
     this.compact = false,
@@ -31,6 +34,8 @@ class SeatAvatar extends StatelessWidget {
   final bool allIn;
   final String? status;
   final String? actionTag;
+  final String? handLabel;
+  final bool highlighted;
   final Widget? miniHand;
   final double size;
   final bool compact;
@@ -125,7 +130,15 @@ class SeatAvatar extends StatelessWidget {
             const SizedBox(height: 3),
             _ChipStack(allIn: allIn),
           ],
-          if (status != null || actionTag != null) ...[
+          if (handLabel != null) ...[
+            const SizedBox(height: 4),
+            HandLabel(
+              seat: name,
+              hand: handLabel!,
+              highlighted: highlighted,
+            ),
+          ],
+          if (handLabel == null && (status != null || actionTag != null)) ...[
             const SizedBox(height: 4),
             ActionTag(
               label: actionTag ?? status!,

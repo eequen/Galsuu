@@ -116,47 +116,69 @@ class _HoldemSeatRing extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = controller.state;
     final dealerId = state.playerIds[state.dealerIndex];
-    final seats = [
-      for (final id in state.playerIds)
-        SeatInfo(
-          id: id,
-          name: id == 'you' ? 'You' : id,
-          initials: id == 'you' ? 'KT' : null,
-          stack: state.stacks[id] ?? 0,
-          active: !state.isComplete && state.actorId == id,
-          folded: state.folded.contains(id),
-          allIn: state.allIn.contains(id),
-          dealer: id == dealerId,
-          status: state.folded.contains(id)
-              ? 'Fold'
-              : state.allIn.contains(id)
-              ? 'All-in'
-              : id == state.playerIds[state.smallBlindIndex]
-              ? 'SB'
-              : id == state.playerIds[state.bigBlindIndex]
-              ? 'BB'
-              : null,
-          miniHand: _holeCardsFor(id, state),
-        ),
-    ];
-    return SeatRing(
-      seats: seats,
-      center: _BoardPanel(controller: controller),
-      height: 260,
+    final revealOrder = state.isComplete
+        ? [for (final id in state.playerIds) if (!state.folded.contains(id)) id]
+        : const <String>[];
+    return ShowdownReveal(
+      seats: revealOrder,
+      step: const Duration(milliseconds: 700),
+      builder: (shown, highlighted) {
+        final seats = [
+          for (final id in state.playerIds)
+            SeatInfo(
+              id: id,
+              name: id == 'you' ? 'You' : id,
+              initials: id == 'you' ? 'KT' : null,
+              stack: state.stacks[id] ?? 0,
+              active: !state.isComplete && state.actorId == id,
+              folded: state.folded.contains(id),
+              allIn: state.allIn.contains(id),
+              dealer: id == dealerId,
+              status: state.folded.contains(id)
+                  ? 'Fold'
+                  : state.allIn.contains(id)
+                  ? 'All-in'
+                  : id == state.playerIds[state.smallBlindIndex]
+                  ? 'SB'
+                  : id == state.playerIds[state.bigBlindIndex]
+                  ? 'BB'
+                  : null,
+              highlighted: highlighted == id,
+              handLabel: shown.contains(id)
+                  ? controller.handFor(id)?.rank.name ?? 'HAND'
+                  : null,
+              miniHand: _holeCardsFor(
+                id,
+                state,
+                show: shown.contains(id) || id == 'you',
+              ),
+            ),
+        ];
+        return SeatRing(
+          seats: seats,
+          center: _BoardPanel(controller: controller),
+          height: 260,
+        );
+      },
     );
   }
 
-  Widget? _holeCardsFor(String id, TexasHoldemState state) {
+  Widget? _holeCardsFor(
+    String id,
+    TexasHoldemState state, {
+    required bool show,
+  }) {
     final cards = state.holeCards[id];
     if (cards == null || cards.isEmpty) return null;
-    final show = state.isComplete && !state.folded.contains(id) || id == 'you';
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         for (final card in cards)
           Padding(
             padding: const EdgeInsets.only(right: 1),
-            child: show ? CardFace(card: card, width: 18) : const CardBack(width: 18),
+            child: show
+                ? CardFace(card: card, width: 18)
+                : const CardBack(width: 18),
           ),
       ],
     );
