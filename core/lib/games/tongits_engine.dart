@@ -60,6 +60,160 @@ class TongitsRules {
         return total + card.rank.highValue;
       });
 
+  /// Returns a non-overlapping set of valid melds covering the most cards.
+  /// When coverage ties, prefer melds that remove more deadwood points.
+  static List<List<Card>> suggestMelds(List<Card> hand) {
+    if (hand.length < 3) return const [];
+
+    final candidates = <int>{};
+    void addCandidate(Iterable<int> indexes) {
+      var mask = 0;
+      final meld = <Card>[];
+      for (final index in indexes) {
+        mask |= 1 << index;
+        meld.add(hand[index]);
+      }
+      if (validSet(meld) || validRun(meld)) candidates.add(mask);
+    }
+
+    for (final rank in Rank.values) {
+      final indexes = [
+        for (var index = 0; index < hand.length; index++)
+          if (hand[index].rank == rank) index,
+      ];
+      for (var first = 0; first < indexes.length; first++) {
+        for (var second = first + 1; second < indexes.length; second++) {
+          for (var third = second + 1; third < indexes.length; third++) {
+            addCandidate([indexes[first], indexes[second], indexes[third]]);
+          }
+        }
+      }
+      if (indexes.length == 4) addCandidate(indexes);
+    }
+
+    for (final suit in Suit.values) {
+      final indexByValue = <int, int>{
+        for (var index = 0; index < hand.length; index++)
+          if (hand[index].suit == suit) _runValue(hand[index]): index,
+      };
+      for (var start = 1; start <= 13; start++) {
+        var mask = 0;
+        final meld = <Card>[];
+        for (var value = start; value <= 13; value++) {
+          final index = indexByValue[value];
+          if (index == null) break;
+          mask |= 1 << index;
+          meld.add(hand[index]);
+          if (meld.length >= 3 && (validRun(meld) || validSet(meld))) {
+            candidates.add(mask);
+          }
+        }
+      }
+    }
+
+    final candidatesByCard = List.generate(hand.length, (_) => <int>[]);
+    for (final mask in candidates) {
+      for (var index = 0; index < hand.length; index++) {
+        if (mask & (1 << index) != 0) candidatesByCard[index].add(mask);
+      }
+    }
+
+    int countCards(int mask) {
+      var count = 0;
+      while (mask != 0) {
+        mask &= mask - 1;
+        count++;
+      }
+      return count;
+    }
+
+    int deadwoodValue(int mask) {
+      var value = 0;
+      for (var index = 0; index < hand.length; index++) {
+        if (mask & (1 << index) != 0) {
+          value += deadwoodCount([hand[index]]);
+        }
+      }
+      return value;
+    }
+
+    final memo = <int, _MeldChoice>{
+      0: const _MeldChoice(coveredCards: 0, deadwoodValue: 0, masks: []),
+    };
+    late _MeldChoice Function(int remaining) choose;
+    choose = (remaining) {
+      final cached = memo[remaining];
+      if (cached != null) return cached;
+
+      var firstIndex = 0;
+      while (remaining & (1 << firstIndex) == 0) {
+        firstIndex++;
+      }
+      final firstBit = 1 << firstIndex;
+      var best = choose(remaining ^ firstBit);
+      for (final mask in candidatesByCard[firstIndex]) {
+        if (mask & remaining != mask) continue;
+        final rest = choose(remaining ^ mask);
+        final candidate = _MeldChoice(
+          coveredCards: rest.coveredCards + countCards(mask),
+          deadwoodValue: rest.deadwoodValue + deadwoodValue(mask),
+          masks: [...rest.masks, mask],
+        );
+        if (candidate.coveredCards > best.coveredCards ||
+            (candidate.coveredCards == best.coveredCards &&
+                candidate.deadwoodValue > best.deadwoodValue)) {
+          best = candidate;
+        }
+      }
+      memo[remaining] = best;
+      return best;
+    };
+
+    final allCards = (1 << hand.length) - 1;
+    final suggestions = [
+      for (final mask in choose(allCards).masks)
+        [
+          for (var index = 0; index < hand.length; index++)
+            if (mask & (1 << index) != 0) hand[index],
+        ],
+    ];
+    for (final meld in suggestions) {
+      if (validRun(meld)) {
+        meld.sort((a, b) => _runValue(a).compareTo(_runValue(b)));
+      } else {
+        meld.sort(_compareTongitsCards);
+      }
+    }
+    suggestions.sort(_compareMelds);
+    return List.unmodifiable([
+      for (final meld in suggestions) List<Card>.unmodifiable(meld),
+    ]);
+  }
+
+  /// Groups the chosen melds first, then sorts remaining deadwood by rank/suit.
+  static List<Card> sortByMeldPotential(List<Card> hand) {
+    final melds = suggestMelds(hand);
+    final meldCards = melds.expand((meld) => meld).toSet();
+    final deadwood = hand.where((card) => !meldCards.contains(card)).toList()
+      ..sort(_compareTongitsCards);
+    return List.unmodifiable([...melds.expand((meld) => meld), ...deadwood]);
+  }
+
+  static int _compareTongitsCards(Card a, Card b) {
+    final rank = a.rank.lowValue.compareTo(b.rank.lowValue);
+    if (rank != 0) return rank;
+    return b.suit.tiebreakOrder.compareTo(a.suit.tiebreakOrder);
+  }
+
+  static int _compareMelds(List<Card> a, List<Card> b) {
+    final rank = a.first.rank.lowValue.compareTo(b.first.rank.lowValue);
+    if (rank != 0) return rank;
+    final suit =
+        b.first.suit.tiebreakOrder.compareTo(a.first.suit.tiebreakOrder);
+    if (suit != 0) return suit;
+    return b.length.compareTo(a.length);
+  }
+
   static TongitsDrawResult resolveDraw(
     int callerDeadwood,
     int challengerDeadwood, {
@@ -71,6 +225,18 @@ class TongitsRules {
     }
     return TongitsDrawResult.callerWins;
   }
+}
+
+class _MeldChoice {
+  const _MeldChoice({
+    required this.coveredCards,
+    required this.deadwoodValue,
+    required this.masks,
+  });
+
+  final int coveredCards;
+  final int deadwoodValue;
+  final List<int> masks;
 }
 
 class TongitsState {
@@ -105,8 +271,8 @@ class TongitsEngine {
   }
 
   TongitsState newGame() {
-    final deck = Deck.newDeck()
-        .shuffle(random: seed == null ? null : Random(seed!));
+    final deck =
+        Deck.newDeck().shuffle(random: seed == null ? null : Random(seed!));
     var remaining = deck;
     final hands = <String, List<Card>>{};
     final dealer = 0;
