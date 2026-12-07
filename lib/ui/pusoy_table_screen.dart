@@ -44,6 +44,26 @@ class _PusoyTableScreenState extends State<PusoyTableScreen> {
                 controller: widget.controller,
                 walletBalance: widget.walletBalance,
               ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: state.matchComplete
+                    ? WinnerBanner(
+                        title: '${_leader(state).toUpperCase()} WINS THE MATCH',
+                        subtitle: 'Final round ${state.roundNumber} of ${state.config.rounds}',
+                      )
+                    : state.roundComplete
+                    ? WinnerBanner(
+                        title: 'ROUND ${state.roundNumber} COMPLETE',
+                        subtitle: 'Tap NEXT ROUND to continue',
+                        tone: WinnerBannerTone.info,
+                      )
+                    : TurnBanner(
+                        actor: 'the table',
+                        isYourTurn: true,
+                        label: 'ARRANGE YOUR HAND',
+                        subtitle: 'Front 3 · Middle 5 · Back 5',
+                      ),
+              ),
               Expanded(
                 child: SeatRing(
                   height: null,
@@ -86,6 +106,12 @@ class _PusoyTableScreenState extends State<PusoyTableScreen> {
       );
     },
   );
+}
+
+String _leader(PusoyMatchState state) {
+  final entries = state.totalPoints.entries.toList()
+    ..sort((a, b) => b.value.compareTo(a.value));
+  return entries.isEmpty ? 'Nobody' : entries.first.key;
 }
 
 class _PusoyTopBar extends StatelessWidget {

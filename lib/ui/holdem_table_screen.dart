@@ -65,6 +65,21 @@ class HoldemTableScreen extends StatelessWidget {
                 steps: const ['Pre', 'Flop', 'Turn', 'River', 'Show'],
                 activeIndex: phaseIndex,
               ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: state.isComplete
+                    ? WinnerBanner(
+                        title: '${state.winners.map((id) => id.toUpperCase()).join(' & ')} WIN',
+                        subtitle: 'Hand ${state.handNumber} · '
+                            '${TableTheme.formatMoney(state.payouts['you'] ?? 0)} to you',
+                      )
+                    : TurnBanner(
+                        actor: state.actorId ?? 'the table',
+                        isYourTurn: state.actorId == 'you',
+                        subtitle: '${state.street.name.toUpperCase()} · ${TableTheme.formatMoney(state.pot)} pot',
+                      ),
+              ),
+              const SizedBox(height: 6),
               Expanded(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.all(16),

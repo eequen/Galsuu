@@ -45,6 +45,28 @@ void main() {
     }
   });
 
+  testWidgets('turn and winner banners name the seat and the result', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              TurnBanner(actor: 'bot1', isYourTurn: false),
+              TurnBanner(actor: 'you', isYourTurn: true),
+              WinnerBanner(title: 'bot2 wins', subtitle: 'FLUSH'),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.text('bot1’S TURN'), findsOneWidget);
+    expect(find.text('YOUR TURN'), findsOneWidget);
+    expect(find.text('BOT2 WINS'), findsOneWidget);
+    expect(find.text('FLUSH'), findsOneWidget);
+  });
+
   testWidgets('home screen offers all five solo games', (
     WidgetTester tester,
   ) async {

@@ -220,80 +220,65 @@ class _StatusBannerState extends State<_StatusBanner>
   @override
   Widget build(BuildContext context) {
     final state = widget.controller.state;
-    final String text;
-    final Color color;
     final bool isBotTurn =
         widget.controller.started &&
-        widget.controller.state.bettingOpen &&
-        widget.controller.state.actorId != null &&
-        widget.controller.state.actorId != GameController.humanId &&
+        state.bettingOpen &&
+        state.actorId != null &&
+        state.actorId != GameController.humanId &&
         !widget.controller.humanTurn;
 
-    if (widget.controller.gameOver) {
-      final holders = [
-        for (final e in state.stacks.entries)
-          if (e.value > 0) '${e.key} (${e.value})',
-      ];
-      text = holders.isEmpty
-          ? 'Game over — nobody holds money'
-          : 'Game over — ${holders.join(' and ')} hold the table';
-      color = TableTheme.turnGold;
-    } else if (widget.controller.roundOver) {
+    if (widget.controller.gameOver || widget.controller.roundOver) {
+      if (widget.controller.gameOver) {
+        final holders = [
+          for (final e in state.stacks.entries)
+            if (e.value > 0) '${e.key} (${e.value})',
+        ];
+        return WinnerBanner(
+          title: holders.isEmpty
+              ? 'Game over'
+              : 'Game over · ${holders.first.split(' ').first} holds the table',
+          subtitle: 'No more hands to play',
+          tone: WinnerBannerTone.info,
+        );
+      }
       final r = widget.controller.roundResult!;
       if (r.winner == null) {
-        text = 'No winner — pot ${r.potLeft} carries over';
-        color = TableTheme.chipInk;
-      } else if (r.wholePot) {
-        text = '${r.winner} takes the whole pot (${r.received}) — nobody bet';
-        color = TableTheme.turnGold;
-      } else {
-        text = '${r.winner} wins ${r.received} · pot left ${r.potLeft}';
-        color = TableTheme.turnGold;
+        return WinnerBanner(
+          title: 'No winner',
+          subtitle: 'Pot ${TableTheme.formatMoney(r.potLeft)} carries over',
+          tone: WinnerBannerTone.info,
+        );
       }
-    } else if (widget.controller.humanTurn) {
-      text = 'Your turn';
-      color = TableTheme.turnGold;
-    } else {
-      text = '${state.actorId} is thinking…';
-      color = TableTheme.chipInk;
+      return WinnerBanner(
+        title: '${r.winner} wins ${TableTheme.formatMoney(r.received)}',
+        subtitle: r.wholePot
+            ? 'Takes the whole pot — nobody bet'
+            : 'Pot left ${TableTheme.formatMoney(r.potLeft)}',
+      );
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: TableTheme.feltDark,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: AnimatedBuilder(
-        animation: _pulseAnimation,
-        builder: (context, child) {
-          return Opacity(
-            opacity: isBotTurn ? _pulseAnimation.value : 1.0,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (isBotTurn) ...[
-                  SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation<Color>(color),
-                    ),
+    return TurnBanner(
+      actor: state.actorId ?? 'the table',
+      isYourTurn: widget.controller.humanTurn,
+      label: widget.controller.humanTurn
+          ? 'Your turn'
+          : '${state.actorId} is thinking…',
+      trailing: isBotTurn
+          ? AnimatedBuilder(
+              animation: _pulseAnimation,
+              builder: (context, _) => Opacity(
+                opacity: _pulseAnimation.value,
+                child: const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: TableTheme.brass,
                   ),
-                  const SizedBox(width: 8),
-                ],
-                Text(
-                  text,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: color, fontSize: 15),
                 ),
-              ],
-            ),
-          );
-        },
-      ),
+              ),
+            )
+          : null,
     );
   }
 }

@@ -78,6 +78,23 @@ class _TongitsTableScreenState extends State<TongitsTableScreen> {
                     steps: const ['Deal', 'Draw', 'Meld', 'Call', 'Result'],
                     activeIndex: phaseIndex,
                   ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: state.isComplete
+                        ? WinnerBanner(
+                            title:
+                                '${state.result!.winnerId.toUpperCase()} WINS',
+                            subtitle: '${state.result!.type.name.toUpperCase()} · '
+                                '${TableTheme.formatMoney(state.result!.pointChanges['you'] ?? 0)} to you',
+                          )
+                        : TurnBanner(
+                            actor: state.actorId ?? 'the table',
+                            isYourTurn: state.actorId == 'you',
+                            subtitle: '${state.phase.name.toUpperCase()} · '
+                                '${state.stock.length} cards in stock',
+                          ),
+                  ),
+                  const SizedBox(height: 6),
                   Expanded(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.all(14),
