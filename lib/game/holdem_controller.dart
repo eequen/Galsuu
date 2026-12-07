@@ -10,7 +10,8 @@ class HoldemController extends ChangeNotifier {
     required this.ante,
     required this.initialStack,
     this.seed,
-    this.botDelay = const Duration(milliseconds: 450),
+    this.botDelay = const Duration(milliseconds: 900),
+    this.pacing = const PacingConfig(),
   }) : assert(playerCount >= 2 && playerCount <= 9);
 
   static const humanId = 'you';
@@ -20,6 +21,7 @@ class HoldemController extends ChangeNotifier {
   final int initialStack;
   final int? seed;
   final Duration botDelay;
+  final PacingConfig pacing;
 
   late TexasHoldemGame _engine;
   late TexasHoldemState _state;

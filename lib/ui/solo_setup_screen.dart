@@ -33,7 +33,7 @@ class _SoloSetupScreenState extends State<SoloSetupScreen> {
   late int _players;
   int _ante = 2;
   int _pusoySeat = 0;
-  int _botDelayMs = 450;
+  int _botDelayMs = 900;
 
   @override
   void initState() {
@@ -52,6 +52,7 @@ class _SoloSetupScreenState extends State<SoloSetupScreen> {
         ? widget.wallet.balance
         : EconomyConfig().startingBalance;
     final delay = Duration(milliseconds: _botDelayMs);
+    final pacing = PacingConfig(botDelay: _botDelayMs);
     final Widget screen;
     switch (widget.mode) {
       case GalsuuGameMode.fiveCards:
@@ -64,6 +65,7 @@ class _SoloSetupScreenState extends State<SoloSetupScreen> {
           ante: _ante,
           initialStack: stack,
           botDelay: delay,
+          pacing: pacing,
         )..start();
         screen = TableScreen(
           controller: controller,
@@ -75,14 +77,18 @@ class _SoloSetupScreenState extends State<SoloSetupScreen> {
           ante: _ante,
           initialStack: stack,
           botDelay: delay,
+          pacing: pacing,
         )..start();
         screen = HoldemTableScreen(
           controller: controller,
           walletBalance: widget.wallet.balance,
         );
       case GalsuuGameMode.tongits:
-        final controller = TongitsController(ante: _ante, botDelay: delay)
-          ..start();
+        final controller = TongitsController(
+          ante: _ante,
+          botDelay: delay,
+          pacing: pacing,
+        )..start();
         screen = TongitsTableScreen(
           controller: controller,
           walletBalance: widget.wallet.balance,
@@ -91,6 +97,7 @@ class _SoloSetupScreenState extends State<SoloSetupScreen> {
         final controller = PusoyController(
           selectedSeat: _pusoySeat,
           ante: _ante,
+          pacing: pacing,
         )..start();
         screen = PusoyTableScreen(
           controller: controller,
@@ -190,11 +197,11 @@ class _SoloSetupScreenState extends State<SoloSetupScreen> {
                         _SectionLabel(label: 'BOT PACE'),
                         const SizedBox(height: 8),
                         _OptionRow<int>(
-                          values: const [900, 450, 0],
+                          values: const [1800, 900, 0],
                           selected: _botDelayMs,
                           label: (value) => switch (value) {
-                            900 => 'RELAXED',
-                            450 => 'STANDARD',
+                            1800 => 'RELAXED',
+                            900 => 'STANDARD',
                             _ => 'QUICK',
                           },
                           onSelect: (value) =>

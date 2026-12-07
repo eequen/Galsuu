@@ -157,7 +157,7 @@ class GameConfig {
   /// they auto-fold. Default 15 seconds (15000ms).
   final int turnTimeout;
 
-  /// Bot thinking delay in milliseconds. Default 450ms.
+  /// Bot thinking delay in milliseconds. Default 900ms.
   final int botDelay;
 
   const GameConfig({
@@ -168,7 +168,7 @@ class GameConfig {
     this.keepOrderOnNoWinner = true,
     this.payoutMultiplier = 1,
     this.turnTimeout = 15000,
-    this.botDelay = 450,
+    this.botDelay = 900,
   })  : assert(ante > 0, 'ante must be positive'),
         assert(anteCollectionMultiplier > 0,
             'anteCollectionMultiplier must be positive'),
@@ -206,4 +206,52 @@ class GameConfig {
   @override
   String toString() =>
       'GameConfig(ante: $ante, payout: $payoutMultiplier, timeout: ${turnTimeout}ms, botDelay: ${botDelay}ms, ...)';
+}
+
+/// How fast the table moves. All durations are milliseconds and are tunable.
+/// Defaults are deliberately unhurried so every action can be followed.
+class PacingConfig {
+  const PacingConfig({
+    this.botDelay = 900,
+    this.dealDelay = 300,
+    this.revealDelay = 700,
+    this.streetDelay = 1000,
+  })  : assert(botDelay >= 0),
+        assert(dealDelay >= 0),
+        assert(revealDelay >= 0),
+        assert(streetDelay >= 0);
+
+  /// Pause before a bot acts.
+  final int botDelay;
+
+  /// Pause between cards while dealing.
+  final int dealDelay;
+
+  /// Pause between hands while revealing a showdown.
+  final int revealDelay;
+
+  /// Pause before a new Hold'em board street is revealed.
+  final int streetDelay;
+
+  Duration get bot => Duration(milliseconds: botDelay);
+  Duration get deal => Duration(milliseconds: dealDelay);
+  Duration get reveal => Duration(milliseconds: revealDelay);
+  Duration get street => Duration(milliseconds: streetDelay);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PacingConfig &&
+          other.botDelay == botDelay &&
+          other.dealDelay == dealDelay &&
+          other.revealDelay == revealDelay &&
+          other.streetDelay == streetDelay);
+
+  @override
+  int get hashCode =>
+      Object.hash(botDelay, dealDelay, revealDelay, streetDelay);
+
+  @override
+  String toString() =>
+      'PacingConfig(bot: ${botDelay}ms, deal: ${dealDelay}ms, reveal: ${revealDelay}ms, street: ${streetDelay}ms)';
 }

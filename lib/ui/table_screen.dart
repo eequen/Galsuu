@@ -105,7 +105,7 @@ class _FeltArea extends StatelessWidget {
         children: [
           ShowdownReveal(
             seats: revealOrder,
-            step: const Duration(milliseconds: 700),
+            step: controller.pacing.reveal,
             builder: (shown, highlighted) {
               final seats = [
                 for (final id in state.seatOrder)

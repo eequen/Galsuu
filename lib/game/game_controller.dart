@@ -17,8 +17,9 @@ class GameController extends ChangeNotifier {
     this.ante = 2,
     this.initialStack = 500,
     this.seed,
-    this.botDelay = const Duration(milliseconds: 450),
+    this.botDelay = const Duration(milliseconds: 900),
     this.turnTimeout = const Duration(seconds: 15),
+    this.pacing = const PacingConfig(),
   }) : assert(playerCount >= 2);
 
   /// The seat the human plays.
@@ -37,6 +38,9 @@ class GameController extends ChangeNotifier {
 
   /// Turn timeout for human players. When exceeded, auto-fold.
   final Duration turnTimeout;
+
+  /// Shared table pacing (deal, reveal, street delays).
+  final PacingConfig pacing;
 
   late FiveThreeEngine _engine;
   late GameState _state;

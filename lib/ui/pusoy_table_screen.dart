@@ -69,7 +69,7 @@ class _PusoyTableScreenState extends State<PusoyTableScreen> {
                   seats: state.roundComplete
                       ? [for (final id in state.playerIds) id]
                       : const <String>[],
-                  step: const Duration(milliseconds: 700),
+                  step: widget.controller.pacing.reveal,
                   builder: (shown, highlighted) {
                     return SeatRing(
                       height: null,

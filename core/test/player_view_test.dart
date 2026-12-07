@@ -68,6 +68,16 @@ void main() {
       expect(config.payoutMultiplier, 1);
     });
 
+    test('PacingConfig defaults are unhurried and tunable', () {
+      const pacing = PacingConfig();
+      expect(pacing.botDelay, 900);
+      expect(pacing.dealDelay, 300);
+      expect(pacing.revealDelay, 700);
+      expect(pacing.streetDelay, 1000);
+      expect(pacing.bot, const Duration(milliseconds: 900));
+      expect(const PacingConfig(botDelay: 400), isNot(pacing));
+    });
+
     test('GameConfig equality compares all tunables', () {
       expect(const GameConfig(ante: 2), config);
       expect(const GameConfig(ante: 3), isNot(config));

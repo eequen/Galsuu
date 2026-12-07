@@ -9,6 +9,7 @@ class PusoyController extends ChangeNotifier {
     required this.ante,
     this.seed,
     this.arrangementTimeout = const Duration(seconds: 60),
+    this.pacing = const PacingConfig(),
   }) : assert(selectedSeat >= 0 && selectedSeat < 4),
        assert(arrangementTimeout > Duration.zero);
 
@@ -16,6 +17,7 @@ class PusoyController extends ChangeNotifier {
   final int ante;
   final int? seed;
   final Duration arrangementTimeout;
+  final PacingConfig pacing;
 
   late PusoyMatchEngine _engine;
   late PusoyMatchState _state;

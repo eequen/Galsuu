@@ -7,8 +7,9 @@ class TongitsController extends ChangeNotifier {
   TongitsController({
     required this.ante,
     this.seed,
-    this.botDelay = const Duration(milliseconds: 400),
+    this.botDelay = const Duration(milliseconds: 900),
     this.challengeTimeout = const Duration(seconds: 10),
+    this.pacing = const PacingConfig(),
   }) : assert(challengeTimeout > Duration.zero);
 
   static const humanId = 'you';
@@ -17,6 +18,7 @@ class TongitsController extends ChangeNotifier {
   final int? seed;
   final Duration botDelay;
   final Duration challengeTimeout;
+  final PacingConfig pacing;
 
   late TongitsGame _engine;
   late TongitsGameState _state;

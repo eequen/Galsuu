@@ -166,7 +166,8 @@ void main() {
     await tester.tap(find.text('Hold’em'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('START SOLO TABLE'));
-    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 1000));
+    await tester.pumpAndSettle();
 
     expect(find.textContaining('HOLD’EM · TABLE 2 · HAND'), findsOneWidget);
     expect(find.text('YOUR HAND'), findsOneWidget);
