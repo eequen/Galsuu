@@ -65,17 +65,18 @@ configurable defaults. Do not add paid purchases based only on the mock shop.
   the existing CC0 playing-card artwork.
 - All five solo modes route through setup into their offline bot tables. The
   tables share the new header, wallet pill, and phase tracker; Hold'em has
-  labeled community-card slots and compact raise choices, Tongits has an
-  overlapping selectable hand and a timed challenge sheet. Pusoy uses its
+  labeled community-card slots and compact raise choices. Tongits has an
+  overlapping selectable hand with an Arrange sort and Auto-meld suggestions,
+  plus a timed challenge sheet. Pusoy uses its
   red-felt, gold-rimmed oval table; all 13 cards start in explicit Front (3),
   Middle (5), and Back (5) lanes and can be swapped by tapping two cards or
   dragging one onto another. Clear re-deals the rows, while auto-arrange,
   validity feedback, and the 60-second timeout remain available. Opponent
   cards stay hidden until showdown, where submitted hands appear in three rows
   with engine-backed row comparisons and round/match totals.
-- Widget tests cover Pusoy arrangement and showdown layouts and the Tongits
-  challenge layout at 360x640 and 412x915. No Android emulator or physical
-  device is connected for manual visual review.
+- Widget tests cover Pusoy arrangement and showdown layouts, Tongits hand
+  arrangement and challenge layouts at 360x640 and 412x915. No Android emulator
+  or physical device is connected for manual visual review.
 - Wi-Fi rooms, reconnect handling, and the shop, leaderboard, profile, and
   settings flows are not implemented as part of these game screens. Do not
   present them as available features.

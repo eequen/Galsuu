@@ -23,6 +23,10 @@ class TongitsTableScreen extends StatefulWidget {
 
 class _TongitsTableScreenState extends State<TongitsTableScreen> {
   final Set<Card> _selected = {};
+  List<Card>? _handOrder;
+  List<Card>? _suggestionHand;
+  List<List<Card>> _suggestions = const [];
+  bool _showMeldSuggestions = false;
 
   @override
   void dispose() {
@@ -32,7 +36,32 @@ class _TongitsTableScreenState extends State<TongitsTableScreen> {
 
   void _play(TongitsAction action) {
     widget.controller.playAction(action);
-    setState(_selected.clear);
+    setState(() {
+      _selected.clear();
+      _handOrder = null;
+      _suggestionHand = null;
+      _showMeldSuggestions = false;
+    });
+  }
+
+  List<List<Card>> _suggestionsFor(List<Card> hand) {
+    final previous = _suggestionHand;
+    if (previous == null ||
+        previous.length != hand.length ||
+        !previous.toSet().containsAll(hand)) {
+      _suggestionHand = List.of(hand);
+      _suggestions = TongitsRules.suggestMelds(hand);
+      _handOrder = null;
+      _showMeldSuggestions = false;
+    }
+    return _suggestions;
+  }
+
+  void _arrangeHand(List<Card> hand) {
+    setState(() {
+      _handOrder = TongitsRules.sortByMeldPotential(hand);
+      _selected.clear();
+    });
   }
 
   @override
@@ -40,6 +69,23 @@ class _TongitsTableScreenState extends State<TongitsTableScreen> {
     listenable: widget.controller,
     builder: (context, _) {
       final state = widget.controller.state;
+      final humanHand = state.hands['you']!;
+      final suggestions = _suggestionsFor(humanHand);
+      final handOrder = _handOrder;
+      final bool isArrangedHand;
+      final List<Card> displayHand;
+      if (handOrder != null &&
+          handOrder.length == humanHand.length &&
+          handOrder.toSet().containsAll(humanHand)) {
+        isArrangedHand = true;
+        displayHand = handOrder;
+      } else {
+        isArrangedHand = false;
+        displayHand = humanHand;
+      }
+      final suggestedCards = _showMeldSuggestions
+          ? suggestions.expand((meld) => meld).toSet()
+          : const <Card>{};
       final title = switch (state.phase) {
         TongitsTurnPhase.initialDiscard => 'Discard a card.',
         TongitsTurnPhase.draw => 'Draw a card.',
@@ -84,13 +130,15 @@ class _TongitsTableScreenState extends State<TongitsTableScreen> {
                         ? WinnerBanner(
                             title:
                                 '${state.result!.winnerId.toUpperCase()} WINS',
-                            subtitle: '${state.result!.type.name.toUpperCase()} · '
+                            subtitle:
+                                '${state.result!.type.name.toUpperCase()} · '
                                 '${TableTheme.formatMoney(state.result!.pointChanges['you'] ?? 0)} to you',
                           )
                         : TurnBanner(
                             actor: state.actorId ?? 'the table',
                             isYourTurn: state.actorId == 'you',
-                            subtitle: '${state.phase.name.toUpperCase()} · '
+                            subtitle:
+                                '${state.phase.name.toUpperCase()} · '
                                 '${state.stock.length} cards in stock',
                           ),
                   ),
@@ -107,7 +155,21 @@ class _TongitsTableScreenState extends State<TongitsTableScreen> {
                           const SizedBox(height: 12),
                           _YourHand(
                             state: state,
+                            hand: displayHand,
+                            melds: suggestions,
+                            isArranged: isArrangedHand,
                             selected: _selected,
+                            suggestedCards: suggestedCards,
+                            suggestionCount: suggestions.length,
+                            suggestionCardCount: suggestions.fold<int>(
+                              0,
+                              (count, meld) => count + meld.length,
+                            ),
+                            onArrange: () => _arrangeHand(humanHand),
+                            onAutoMeld: () => setState(
+                              () =>
+                                  _showMeldSuggestions = !_showMeldSuggestions,
+                            ),
                             onCardTap: (card) => setState(() {
                               if (!_selected.add(card)) _selected.remove(card);
                             }),
@@ -125,7 +187,12 @@ class _TongitsTableScreenState extends State<TongitsTableScreen> {
                     selected: _selected,
                     onPlay: _play,
                     onNextRound: () {
-                      setState(_selected.clear);
+                      setState(() {
+                        _selected.clear();
+                        _handOrder = null;
+                        _suggestionHand = null;
+                        _showMeldSuggestions = false;
+                      });
                       widget.controller.nextRound();
                     },
                   ),
@@ -187,19 +254,19 @@ class _TongitsSeatRing extends StatelessWidget {
               highlighted: highlighted == id,
               handLabel: shown.contains(id)
                   ? id == state.result?.winnerId
-                      ? 'TONGITS WINNER'
-                      : '${state.result?.deadwood[id] ?? 0} PTS'
+                        ? 'TONGITS WINNER'
+                        : '${state.result?.deadwood[id] ?? 0} PTS'
                   : null,
               status: id == 'you'
                   ? null
                   : '${state.hands[id]?.length ?? 0} cards · '
-                      '${state.melds.where((meld) => meld.ownerId == id).length} melds',
+                        '${state.melds.where((meld) => meld.ownerId == id).length} melds',
               miniHand: shown.contains(id)
                   ? Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        for (final card in (state.hands[id] ?? const <Card>[])
-                            .take(5))
+                        for (final card
+                            in (state.hands[id] ?? const <Card>[]).take(5))
                           CardFace(card: card, width: 14),
                       ],
                     )
@@ -349,18 +416,34 @@ class _MeldArea extends StatelessWidget {
 class _YourHand extends StatelessWidget {
   const _YourHand({
     required this.state,
+    required this.hand,
+    required this.melds,
+    required this.isArranged,
     required this.selected,
+    required this.suggestedCards,
+    required this.suggestionCount,
+    required this.suggestionCardCount,
+    required this.onArrange,
+    required this.onAutoMeld,
     required this.onCardTap,
   });
 
   final TongitsGameState state;
+  final List<Card> hand;
+  final List<List<Card>> melds;
+  final bool isArranged;
   final Set<Card> selected;
+  final Set<Card> suggestedCards;
+  final int suggestionCount;
+  final int suggestionCardCount;
+  final VoidCallback onArrange;
+  final VoidCallback onAutoMeld;
   final ValueChanged<Card> onCardTap;
 
   @override
   Widget build(BuildContext context) {
-    final hand = state.hands['you']!;
     return Container(
+      key: const ValueKey('tongits-hand'),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: TableTheme.woodDark,
@@ -378,17 +461,68 @@ class _YourHand extends StatelessWidget {
               fontWeight: FontWeight.bold,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              OutlinedButton.icon(
+                onPressed: onArrange,
+                icon: const Icon(Icons.sort, size: 15),
+                label: const Text('ARRANGE'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 9),
+                  textStyle: TableTheme.label.copyWith(fontSize: 8),
+                  side: BorderSide(
+                    color: TableTheme.brass.withValues(alpha: 0.7),
+                  ),
+                  foregroundColor: TableTheme.cream,
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: suggestionCount == 0 ? null : onAutoMeld,
+                icon: const Icon(Icons.auto_awesome, size: 14),
+                label: const Text('AUTO-MELD'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 36),
+                  padding: const EdgeInsets.symmetric(horizontal: 9),
+                  textStyle: TableTheme.label.copyWith(fontSize: 8),
+                  side: BorderSide(
+                    color: TableTheme.brass.withValues(alpha: 0.7),
+                  ),
+                  foregroundColor: TableTheme.cream,
+                ),
+              ),
+              if (suggestedCards.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Text(
+                    'SUGGESTED MELDS · $suggestionCount GROUPS · '
+                    '$suggestionCardCount CARDS',
+                    style: TableTheme.label.copyWith(
+                      color: TableTheme.brass,
+                      fontSize: 8,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                for (var index = 0; index < hand.length; index++)
+                for (var index = 0; index < hand.length; index++) ...[
                   SizedBox(
-                    width: index == hand.length - 1 ? 36 : 24,
-                    height: 62,
-                    child: Align(
+                    width: index == hand.length - 1 ? 48 : 26,
+                    height: 72,
+                    child: OverflowBox(
                       alignment: Alignment.centerLeft,
+                      minWidth: 48,
+                      maxWidth: 48,
+                      minHeight: 67.2,
+                      maxHeight: 67.2,
                       child: GestureDetector(
                         onTap: () => onCardTap(hand[index]),
                         child: AnimatedContainer(
@@ -407,11 +541,20 @@ class _YourHand extends StatelessWidget {
                                 : null,
                             borderRadius: BorderRadius.circular(7),
                           ),
-                          child: CardFace(card: hand[index], width: 36),
+                          child: CardFace(
+                            card: hand[index],
+                            width: 48,
+                            winning: suggestedCards.contains(hand[index]),
+                          ),
                         ),
                       ),
                     ),
                   ),
+                  if (isArranged &&
+                      index < hand.length - 1 &&
+                      melds.any((meld) => meld.last == hand[index]))
+                    const SizedBox(width: 8),
+                ],
               ],
             ),
           ),

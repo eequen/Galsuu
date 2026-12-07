@@ -134,6 +134,79 @@ void main() {
     expect(find.text('Select card(s) to see valid actions'), findsOneWidget);
   });
 
+  testWidgets('Tongits arrange sorts and highlights suggested melds', (
+    WidgetTester tester,
+  ) async {
+    for (final size in [const Size(360, 640), const Size(412, 915)]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      TongitsController? availableHand;
+      for (var seed = 0; seed < 100; seed++) {
+        final candidate = TongitsController(
+          ante: 2,
+          seed: seed,
+          botDelay: const Duration(days: 1),
+        )..start();
+        if (TongitsRules.suggestMelds(candidate.state.hands['you']!)
+            .isNotEmpty) {
+          availableHand = candidate;
+          break;
+        }
+        candidate.dispose();
+      }
+      expect(availableHand, isNotNull);
+      final controller = availableHand!;
+      await tester.pumpWidget(
+        MaterialApp(home: TongitsTableScreen(controller: controller)),
+      );
+      await tester.pump();
+
+      expect(tester.takeException(), isNull, reason: 'Dealt hand at $size');
+      final handFinder = find.byKey(const ValueKey('tongits-hand'));
+      final cardsFinder = find.descendant(
+        of: handFinder,
+        matching: find.byType(CardFace),
+      );
+      expect(cardsFinder, findsNWidgets(controller.state.hands['you']!.length));
+
+      final firstCardRect = tester.getRect(cardsFinder.first);
+      final secondCardRect = tester.getRect(cardsFinder.at(1));
+      expect(firstCardRect.width, 48);
+      expect(secondCardRect.left - firstCardRect.left, 26);
+      expect(48 - 26, greaterThanOrEqualTo(0.34 * 48 + 4));
+
+      final suggestions = TongitsRules.suggestMelds(
+        controller.state.hands['you']!,
+      );
+      expect(suggestions, isNotEmpty);
+      await tester.ensureVisible(find.text('AUTO-MELD'));
+      await tester.tap(find.text('AUTO-MELD'));
+      await tester.pump();
+      final winningCards = tester
+          .widgetList<CardFace>(cardsFinder)
+          .where((card) => card.winning)
+          .toList();
+      expect(winningCards.length, suggestions.expand((meld) => meld).length);
+
+      await tester.ensureVisible(find.text('ARRANGE'));
+      await tester.tap(find.text('ARRANGE'));
+      await tester.pump();
+      final displayedHand = tester
+          .widgetList<CardFace>(cardsFinder)
+          .map((card) => card.card)
+          .toList();
+      expect(
+        displayedHand,
+        TongitsRules.sortByMeldPotential(controller.state.hands['you']!),
+      );
+      expect(tester.takeException(), isNull, reason: 'Arranged hand at $size');
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
+
   testWidgets('Tongits challenge sheet fits common phone sizes', (
     tester,
   ) async {
